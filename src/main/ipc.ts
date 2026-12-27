@@ -3,7 +3,7 @@ import { loadScene, saveScene } from "./scene";
 import { startEditor, getEditorReady, getEditorError, getEditorPort } from "./editor";
 import { loadEditorUrl, saveEditorUrl } from "./editor/state";
 import { detectEditors } from "./editor/detect";
-import { detectShells } from "./terminal/detect";
+import { detectShells, findDetectedShell } from "./terminal/detect";
 import { spawnTerminal, writeTerminal, resizeTerminal } from "./terminal";
 import {
   getWorkspacesState,
@@ -49,8 +49,11 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(
     "terminal:spawn",
-    (_event, id: string, shell: string, cols: number, rows: number) =>
-      spawnTerminal(id, shell, cols, rows)
+    (_event, id: string, shell: string, cols: number, rows: number) => {
+      const detectedShell = findDetectedShell(shell);
+      if (!detectedShell) throw new Error(`Shell not detected on this machine: ${shell}`);
+      spawnTerminal(id, detectedShell.path, cols, rows);
+    }
   );
   ipcMain.handle("terminal:write", (_event, id: string, data: string) => writeTerminal(id, data));
   ipcMain.handle("terminal:resize", (_event, id: string, cols: number, rows: number) =>
