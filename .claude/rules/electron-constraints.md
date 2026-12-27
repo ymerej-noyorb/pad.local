@@ -47,9 +47,9 @@ These settings are fixed. Never suggest changing them, even as a "quick fix" for
 | `webSecurity`      | enabled (never set to `false`) | Disabling it bypasses the same-origin policy entirely — commonly suggested for CORS issues, catastrophic in Electron |
 | `contextIsolation` | `true`                         | Already documented above — mandatory when `sandbox: false`                                                           |
 
-**`sandbox: false`** is set intentionally in `window.ts` — it is required for the preload script to access native Node modules (`node-pty`, `child_process`). Do not "fix" it. Because sandbox is off, `contextIsolation: true` becomes even more critical as the only barrier between renderer code and Node.js.
+**`sandbox: false`** is set in `window.ts` because the main preload uses `path` and Electron's `shell`, which sandboxed preloads cannot access. Do not enable the sandbox without first moving those uses to the main process. While it is off, `contextIsolation: true` is the only barrier between renderer code and Node.js.
 
-**`shell: true` in `child_process`** — never use it when any part of the command string comes from IPC or user input. It passes the command through the OS shell interpreter, enabling command injection. All `spawn()` and `execSync()` calls in this codebase use hardcoded binary paths and argument arrays — keep it that way.
+**Command injection** — never put data coming from IPC or user input in an `execSync()` command string, and never use `shell: true` with it. Pass such data to `spawn()` as an argument array, after validating it.
 
 ## `partition` — session isolation
 

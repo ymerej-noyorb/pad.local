@@ -5,7 +5,6 @@ paths:
 
 # Code conventions
 
-- Always use semicolons at the end of statements (enforced by Prettier).
 - Every file that contains user-visible text must declare a `TEXT` constant grouping all its strings. Strings are then referenced via `TEXT.key` — never inline.
 - All colors are defined in `src/renderer/src/theme.ts` (Catppuccin Mocha tokens). Never hardcode color values inline — always import from `theme.ts`. Use `colorsByTheme[theme].tokenName` in components that receive a `theme` prop; use `colors.tokenName` (dark alias) only where theme context is unavailable. Read `theme.ts` to see available token names before writing any color reference.
 - No magic numbers inline — extract numeric values into named constants (`SCREAMING_SNAKE_CASE`).
