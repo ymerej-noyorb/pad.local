@@ -47,3 +47,13 @@ export function detectShells(): ShellInfo[] {
   if (process.platform === "win32") return detectWindowsShells();
   return detectUnixShells();
 }
+
+// Windows paths are case-insensitive, so a saved path may differ in case from the detected one.
+function normalizeShellPath(path: string): string {
+  return process.platform === "win32" ? path.toLowerCase() : path;
+}
+
+export function findDetectedShell(shellPath: string): ShellInfo | undefined {
+  const normalizedPath = normalizeShellPath(shellPath);
+  return detectShells().find(({ path }) => normalizeShellPath(path) === normalizedPath);
+}

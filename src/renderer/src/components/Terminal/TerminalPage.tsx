@@ -18,6 +18,10 @@ const TERMINAL_FONT_FAMILY = "monospace";
 const TERMINAL_FONT_SIZE = 14;
 const RESIZE_DEBOUNCE_MS = 50;
 
+const TEXT = {
+  shellUnavailable: (shell: string): string => `Shell not found on this machine: ${shell}`
+};
+
 export default function TerminalPage(): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -40,7 +44,9 @@ export default function TerminalPage(): React.JSX.Element {
     xterm.open(container);
     fitAddon.fit();
 
-    window.terminalApi.terminalSpawn(id, shell, xterm.cols, xterm.rows).catch(() => undefined);
+    window.terminalApi
+      .terminalSpawn(id, shell, xterm.cols, xterm.rows)
+      .catch(() => xterm.write(TEXT.shellUnavailable(shell)));
 
     xterm.onData((data) => {
       window.terminalApi.terminalWrite(id, data).catch(() => undefined);
