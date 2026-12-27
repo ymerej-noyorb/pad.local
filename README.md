@@ -2,7 +2,7 @@
 
 # pad.local
 
-[![Node.js 20.19+](https://img.shields.io/badge/node-20.19%2B-brightgreen)](https://nodejs.org)
+[![Node.js 22.12+](https://img.shields.io/badge/node-22.12%2B-brightgreen)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/built%20with-Electron-47848F)](https://www.electronjs.org)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](https://github.com/ymerej-noyorb/pad.local)
 [![CI](https://github.com/ymerej-noyorb/pad.local/actions/workflows/ci.yml/badge.svg)](https://github.com/ymerej-noyorb/pad.local/actions/workflows/ci.yml)
@@ -45,9 +45,11 @@ Pre-built binaries for macOS, Windows, and Linux are available on the [releases 
 
 ### Prerequisites
 
-**Node.js 20.19+** (24 LTS recommended) and at least one of **VS Code**, **Cursor**, **Windsurf**, or **VSCodium** in your `PATH`.
+**Node.js 22.12+** (24 LTS recommended) and at least one of **VS Code**, **Cursor**, **Windsurf**, or **VSCodium** in your `PATH`.
 
 Install Node.js via [nvm](https://github.com/nvm-sh/nvm) (macOS/Linux) or [nvm-windows](https://github.com/coreybutler/nvm-windows/releases) (Windows), or download from [nodejs.org](https://nodejs.org).
+
+> **macOS:** version 13 or later is required.
 
 > **Windows:** install Node.js in native Windows, not inside WSL. WSL is not supported.
 
