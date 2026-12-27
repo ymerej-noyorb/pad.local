@@ -15,5 +15,6 @@
 - ❌ allotment — replaced by Excalidraw's native embeddable system
 - ❌ "Open in VS Code" button — breaks the single-window experience, defeats the purpose
 - ❌ JetBrains IDEs (IntelliJ, WebStorm, PyCharm…) — Projector (their web-streaming solution) was deprecated in 2023; JetBrains Gateway is heavy and remote-dev oriented; no lightweight local `serve-web` equivalent exists
+- ❌ Dedicated node for terminal editors (Neovim, Vim, Helix, Emacs…) — already usable in the Terminal panel
 - ❌ Zed — no web UI, no HTTP server mode; cannot be embedded in an iframe
 - ❌ Window streaming (Xpra, VNC-over-WebSocket) — the only generic approach for embedding any desktop IDE, but adds significant complexity, latency, and native dependencies; contradicts the "npm install && done" principle
