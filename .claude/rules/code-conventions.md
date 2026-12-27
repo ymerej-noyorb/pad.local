@@ -1,3 +1,8 @@
+---
+paths:
+  - "src/**/*.{ts,tsx}"
+---
+
 # Code conventions
 
 - Always use semicolons at the end of statements (enforced by Prettier).

@@ -1,4 +1,5 @@
 ---
+name: panel-ui
 description: Specialist for the renderer/UI side of pad.local — React components, Excalidraw embeddables, webview lifecycle, theme, toolbar. Use when working in src/renderer/.
 ---
 

@@ -78,7 +78,7 @@ const api = {
   },
 
   openExternal: (url: string): void => {
-    shell.openExternal(url);
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
   },
 
   getStoragePath: (): Promise<string> => ipcRenderer.invoke("storage:path"),

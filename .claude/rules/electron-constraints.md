@@ -1,3 +1,9 @@
+---
+paths:
+  - "src/**"
+  - "electron.vite.config.ts"
+---
+
 # Electron constraints
 
 ## Content Security Policy (CSP)

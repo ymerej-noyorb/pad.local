@@ -55,6 +55,8 @@ The goal: any developer clones it, `npm install && npm run dev`, done.
 
 CI runs `format:check` → `lint` → `typecheck` then builds on Linux, Windows, and macOS — all blocking on every PR targeting `main`.
 
+**Commits and PR titles** use a gitmoji prefix: `<emoji> <imperative verb, lowercase> <short description>`, 72 characters max, no final period. Full emoji list: `.claude/gitmoji.md`.
+
 ---
 
 ## Inspiration

@@ -1,4 +1,5 @@
 ---
+name: electron-main
 description: Specialist for the Electron main process of pad.local — IPC, node-pty, serve-web, child_process, app lifecycle. Use when working in src/main/ or src/preload/.
 ---
 
