@@ -22,7 +22,7 @@ function excalidrawFonts(): Plugin {
         next();
       });
     },
-    closeBundle: () => cpSync(EXCALIDRAW_FONTS_SOURCE, EXCALIDRAW_FONTS_OUTPUT, { recursive: true })
+    writeBundle: () => cpSync(EXCALIDRAW_FONTS_SOURCE, EXCALIDRAW_FONTS_OUTPUT, { recursive: true })
   };
 }
 
