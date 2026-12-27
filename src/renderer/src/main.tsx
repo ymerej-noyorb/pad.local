@@ -1,3 +1,4 @@
+import "./lib/excalidrawAssets";
 import "./assets/main.css";
 
 import { StrictMode } from "react";
