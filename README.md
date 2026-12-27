@@ -87,7 +87,7 @@ When you launch pad.local, Electron loads Excalidraw fullscreen. From there:
 
 Each Editor node runs an independent server on its own port. Multiple editors, terminals, AI panels, and browser nodes of different types can coexist on the same canvas. Each AI provider keeps its own isolated session — you stay logged in across restarts.
 
-Everything runs locally. Nothing leaves your machine.
+pad.local itself runs locally and has no server of its own. Only the AI and Browser panels connect to the sites you open in them.
 
 ---
 
@@ -105,7 +105,7 @@ Everything runs locally. Nothing leaves your machine.
 
 ## 🎯 Design principles
 
-- **Local first** — works offline, always
+- **Local first** — the canvas and terminal work offline
 - **Zero infra** — no server, no database, no auth
 - **Your editor, your rules** — your extensions, your keybindings, your themes — pad.local embeds the editor you already use, unchanged
 
