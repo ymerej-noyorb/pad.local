@@ -74,7 +74,7 @@ export function spawnTerminal(id: string, shell: string, cols: number, rows: num
       `[terminal:${id}] Failed to spawn shell "${shell}":`,
       error instanceof Error ? error.message : String(error)
     );
-    return;
+    throw error; // shown in the terminal panel
   }
 
   pty.onData((data) => {

@@ -18,8 +18,11 @@ const TERMINAL_FONT_FAMILY = "monospace";
 const TERMINAL_FONT_SIZE = 14;
 const RESIZE_DEBOUNCE_MS = 50;
 
+// Electron adds this in front of errors thrown by the main process.
+const IPC_ERROR_PREFIX_REGEX = /^Error invoking remote method '[^']*': (Error: )?/;
+
 const TEXT = {
-  shellUnavailable: (shell: string): string => `Shell not found on this machine: ${shell}`
+  unavailable: (reason: string): string => `Terminal unavailable: ${reason}`
 };
 
 export default function TerminalPage(): React.JSX.Element {
@@ -44,9 +47,9 @@ export default function TerminalPage(): React.JSX.Element {
     xterm.open(container);
     fitAddon.fit();
 
-    window.terminalApi
-      .terminalSpawn(id, shell, xterm.cols, xterm.rows)
-      .catch(() => xterm.write(TEXT.shellUnavailable(shell)));
+    window.terminalApi.terminalSpawn(id, shell, xterm.cols, xterm.rows).catch((error: Error) => {
+      xterm.write(TEXT.unavailable(error.message.replace(IPC_ERROR_PREFIX_REGEX, "")));
+    });
 
     xterm.onData((data) => {
       window.terminalApi.terminalWrite(id, data).catch(() => undefined);
