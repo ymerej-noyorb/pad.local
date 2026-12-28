@@ -28,6 +28,7 @@ declare global {
       detectShells: () => Promise<ShellInfo[]>;
 
       browserSetTouchEmulation: (webContentsId: number, enabled: boolean) => Promise<void>;
+      onOpenBrowserPanel: (callback: (url: string) => void) => () => void;
       getCursorPosition: () => Promise<{ x: number; y: number }>;
 
       terminalPreloadPath: string;

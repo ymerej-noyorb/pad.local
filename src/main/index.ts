@@ -31,7 +31,7 @@ if (portableDataDir) {
 }
 
 function focusMainWindow(): void {
-  const mainWindow = BrowserWindow.getAllWindows()[0];
+  const mainWindow = BrowserWindow.getAllWindows().find((window) => !window.getParentWindow());
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.focus();
