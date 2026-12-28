@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { join } from "path";
-import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync } from "fs";
+import { existsSync, readdirSync, readFileSync, renameSync } from "fs";
 import { removeFile, writeFileAtomicSync } from "./atomicWrite";
 import type { Workspace, WorkspacesState } from "../shared/types";
 
@@ -67,7 +67,7 @@ export function loadWorkspaces(): void {
     : null;
 
   if (!savedState && existsSync(filePath)) {
-    copyFileSync(filePath, `${filePath}.corrupt-${Date.now()}`);
+    renameSync(filePath, `${filePath}.corrupt-${Date.now()}`);
   }
   state = savedState ?? structuredClone(DEFAULT_STATE);
 

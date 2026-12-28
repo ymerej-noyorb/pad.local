@@ -28,6 +28,7 @@ const ACTION_BUTTON_SIZE = 24;
 const TABLER_STROKE = 1.5;
 const JSON_MAX_HEIGHT = 220;
 const PATH_FONT_SIZE = "0.75rem";
+const WORKSPACES_FILE_NAME = "workspaces.json";
 
 const TEXT = {
   title: "App data",
@@ -40,7 +41,8 @@ const TEXT = {
   deleteLabel: "Delete",
   deleteCancelLabel: "Cancel",
   deleteConfirmLabel: "Delete permanently",
-  criticalWarning: "Deleting this file will reset its data on next launch.",
+  canvasWarning: "Deleting this file will erase its canvas on next launch.",
+  workspaceListWarning: "Deleting this file will reset workspace names. Canvases are kept.",
   importError: "Import failed: file may be invalid or corrupted."
 } as const;
 
@@ -490,11 +492,7 @@ function FileRow({
       </div>
 
       {isConfirmingDelete && (
-        <DeleteConfirmation
-          isCritical={file.isCritical}
-          onConfirm={onDeleteConfirm}
-          onCancel={onDeleteCancel}
-        />
+        <DeleteConfirmation file={file} onConfirm={onDeleteConfirm} onCancel={onDeleteCancel} />
       )}
 
       {isExpanded && <JsonContent content={content} />}
@@ -503,11 +501,11 @@ function FileRow({
 }
 
 function DeleteConfirmation({
-  isCritical,
+  file,
   onConfirm,
   onCancel
 }: {
-  isCritical: boolean;
+  file: DataFile;
   onConfirm: () => void;
   onCancel: () => void;
 }): React.JSX.Element {
@@ -525,7 +523,7 @@ function DeleteConfirmation({
         gap: "0.5rem"
       }}
     >
-      {isCritical && (
+      {file.isCritical && (
         <div
           style={{
             display: "flex",
@@ -542,7 +540,7 @@ function DeleteConfirmation({
             stroke={TABLER_STROKE}
             style={{ marginTop: 1, flexShrink: 0 }}
           />
-          {TEXT.criticalWarning}
+          {file.name === WORKSPACES_FILE_NAME ? TEXT.workspaceListWarning : TEXT.canvasWarning}
         </div>
       )}
       <div style={{ display: "flex", gap: "0.375rem", justifyContent: "flex-end" }}>

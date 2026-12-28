@@ -19,7 +19,13 @@ Var pid
 !macroend
 
 !macro moveDataOutOfInstallFolder
-  !define INSTALLED_DATA "$INSTDIR\padlocal-data"
+  # The previous version may be in another folder than $INSTDIR, which /D= can override.
+  StrCpy $R7 $PerUserInstallationFolder
+  ${if} $R7 == ""
+    StrCpy $R7 $INSTDIR
+  ${endIf}
+
+  !define INSTALLED_DATA "$R7\padlocal-data"
   !define USER_DATA "$APPDATA\${APP_PACKAGE_NAME}"
 
   # "Local State" is created by Chromium on first launch: without it, the folder was never used.
@@ -27,7 +33,8 @@ Var pid
     ClearErrors
     CreateDirectory "$APPDATA"
 
-    # Keep any older data already there under another name.
+    # Keep any older data already there under another name. RMDir only removes an empty folder.
+    RMDir "${USER_DATA}"
     ${if} ${FileExists} "${USER_DATA}\*.*"
       StrCpy $R8 1
       ${while} ${FileExists} "${USER_DATA}-backup-$R8\*.*"
