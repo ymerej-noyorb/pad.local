@@ -20,7 +20,7 @@ pad.local is a desktop app that puts your editor, coding agent, terminal and bro
 ## What you can do
 
 - **Plan next to your code.** Draw a mockup, write notes and link them to your panels with arrows. Each workspace has its own canvas.
-- **Open a project in one go.** pad.local starts the editor, the agent and the `dev` or `start` script of your `package.json`, then shows the page. You see what will run before anything starts.
+- **Open a project in one go.** pad.local starts the editor, the agent and your development server, then shows the page. It suggests the command for Node.js, Django, Laravel, Go, Rust and Docker Compose projects, and you can type your own. You see what will run before anything starts.
 - **Use your own editor.** VS Code, Cursor, Windsurf or VSCodium, right on the canvas.
 - **Use your own agent.** Claude Code, GitHub Copilot, Codex, Cursor CLI, Antigravity, OpenCode, Pi, Mistral Vibe or Grok, with your own account.
 - **Check the page at any size.** The browser panel has device presets, touch simulation and DevTools.
@@ -46,7 +46,7 @@ pad.local tells you when a new version is available. See [how to update](docs/ho
 - **VS Code 1.119 and 1.120 do not work** in the editor panel, because of [a VS Code bug](https://github.com/microsoft/vscode/issues/315003). Use 1.118 or earlier, or 1.121 or later.
 - **JetBrains IDEs and Zed cannot be embedded:** they have no local web version. Vim, Neovim and Helix work in a terminal panel.
 - **WSL is not supported.** On Windows, use tools installed in Windows itself.
-- **Only `package.json` projects get a server automatically.** For the others, start it in a terminal panel.
+- **The page opens by itself only if the server prints a `localhost` address.** Otherwise, type the address in the browser panel once.
 
 ## Run from source
 

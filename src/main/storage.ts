@@ -2,10 +2,11 @@ import { app, shell } from "electron";
 import { join } from "path";
 import { readdirSync, statSync, readFileSync, writeFileSync, unlinkSync } from "fs";
 import { writeFileAtomicSync } from "./atomicWrite";
-import { getWorkspacesState, workspaceIdFromSceneFile } from "./workspaces";
+import { getWorkspacesState, removeDevCommands, workspaceIdFromSceneFile } from "./workspaces";
 import type { DataFile } from "../shared/types";
 
 const BACKUP_VERSION = "1";
+const WORKSPACES_FILE_NAME = "workspaces.json";
 
 function getUserDataPath(): string {
   return app.getPath("userData");
@@ -19,7 +20,7 @@ function describeFile(
   name: string,
   workspaceMap: Map<string, string>
 ): { description: string; isCritical: boolean } {
-  if (name === "workspaces.json") {
+  if (name === WORKSPACES_FILE_NAME) {
     return { description: "Workspace list", isCritical: true };
   }
   if (name === "editor-urls.json") {
@@ -95,7 +96,7 @@ export function exportData(targetPath: string): void {
 }
 
 function isAllowedFileName(name: string): boolean {
-  if (name === "workspaces.json") return true;
+  if (name === WORKSPACES_FILE_NAME) return true;
   if (name === "editor-urls.json") return true;
   if (name === "terminal-cwds.json") return true;
   return workspaceIdFromSceneFile(name) !== null;
@@ -114,7 +115,7 @@ export function importData(sourcePath: string): number {
     if (!isAllowedFileName(name)) continue;
     if (typeof content !== "string") continue;
     JSON.parse(content); // throws if content is not valid JSON
-    imported.push([name, content]);
+    imported.push([name, name === WORKSPACES_FILE_NAME ? removeDevCommands(content) : content]);
   }
   for (const [name, content] of imported) {
     writeFileAtomicSync(join(userDataPath, name), content);

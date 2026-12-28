@@ -9,9 +9,10 @@ const COLOR_REGEX = /\x1b\[[\d;:]*m/g;
 // Other sequences move the cursor, so they separate words.
 // eslint-disable-next-line no-control-regex
 const CONTROL_REGEX = /\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[\d;?]*[ -/]*[@-~])/g;
-// The space at the end proves that the address was received entirely.
+// The space at the end proves that the address was received entirely. So does a closing bracket:
+// Laravel prints [http://127.0.0.1:8000].
 const SERVER_URL_REGEX =
-  /(https?):\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{1,5})(\/\S*)?(?=\s)/;
+  /(https?):\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{1,5})(\/[^\s\]]*)?(?=[\s\]])/;
 
 async function waitUntilListening(port: number): Promise<void> {
   const deadline = Date.now() + LISTENING_TIMEOUT_MS;

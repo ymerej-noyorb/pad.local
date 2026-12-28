@@ -23,7 +23,7 @@ declare global {
       chooseWorkspaceFolder: (id: string) => Promise<WorkspacesState>;
 
       chooseProject: () => Promise<ProjectInfo | null>;
-      createProject: () => Promise<WorkspacesState>;
+      createProject: (devCommand: string | null) => Promise<WorkspacesState>;
 
       saveScene: (workspaceId: string, json: string) => Promise<void>;
       saveSceneSync: (workspaceId: string, json: string) => void;

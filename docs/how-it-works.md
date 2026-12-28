@@ -6,11 +6,26 @@ pad.local is an [Electron](https://www.electronjs.org/) app. The window is an [E
 
 ## Toolbar
 
-- **Open project:** choose a folder, then what to open. pad.local creates a workspace with the panels in place. If `package.json` has a `dev` or `start` script, it runs in a terminal with npm, pnpm, yarn or bun, depending on the lock file, and a browser panel opens the address it prints. Otherwise, you get a plain terminal.
+- **Open project:** choose a folder, then what to open. pad.local creates a workspace with the panels in place. The command that starts the server runs in a terminal, and a browser panel opens the address it prints. Without a command, you get a plain terminal.
 - **Workspaces:** each one is a separate canvas. Terminals and editors keep running when you switch. Give a workspace a folder, and its new terminals, agents and editors open there.
 - **New editor:** lists the editors found on your machine. Each panel runs its own local server (`serve-web`), on its own port.
 - **New terminal:** lists your shells, then your coding agents. An agent starts in the workspace folder and uses your own account and settings.
 - **New browser:** type an address, or pick an AI site. Each AI site has its own session, so you stay logged in.
+
+### Server command
+
+pad.local suggests a command from the files at the root of the project. You can change it, and yours is suggested again the next time you open that folder.
+
+| Project        | Found with                                | Command                                                     |
+| -------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| Django         | `manage.py`                               | `manage.py runserver`, with the Python of `.venv` or `venv` |
+| Laravel        | `artisan`                                 | `php artisan serve`                                         |
+| Node.js        | `dev` or `start` script in `package.json` | `run dev` or `run start`, with npm, pnpm, yarn or bun       |
+| Go             | `go.mod` and `main.go`                    | `go run .`                                                  |
+| Rust           | `Cargo.toml` and `src/main.rs`            | `cargo run`                                                 |
+| Docker Compose | `compose.yaml` or `docker-compose.yml`    | `docker compose up`                                         |
+
+Importing a backup leaves out the commands you typed, because they run as soon as a workspace opens.
 
 ## What is saved
 

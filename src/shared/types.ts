@@ -43,11 +43,13 @@ export interface Workspace {
   name: string;
   // Where new terminals, agents and editors start.
   folder?: string;
+  // Typed by the user when opening the project. Otherwise it is found from the project files.
+  devCommand?: string;
 }
 
 export interface ProjectInfo {
   name: string;
-  // Null when the folder has no development script.
+  // Starts the development server. Null when none is known for this folder.
   devCommand: string | null;
 }
 

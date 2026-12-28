@@ -86,7 +86,7 @@ export default function App(): React.JSX.Element {
     await forceSave();
     const theme = excalidrawAPI?.getAppState().theme === "light" ? "light" : "dark";
     const scene = createProjectScene(panels, theme);
-    const updated = await window.api.createProject();
+    const updated = await window.api.createProject(panels.devCommand);
     // Saved first, so that the new workspace opens with its panels.
     await window.api.saveScene(updated.activeId, JSON.stringify(scene));
     setWorkspaces(updated.workspaces);
@@ -177,6 +177,17 @@ export default function App(): React.JSX.Element {
                   .map((el) =>
                     el.id === element.id
                       ? { ...el, customData: { ...el.customData, url: newUrl } }
+                      : el
+                  )
+              });
+            }}
+            onLeaveServer={() => {
+              activeExcalidrawAPI?.updateScene({
+                elements: activeExcalidrawAPI
+                  .getSceneElements()
+                  .map((el) =>
+                    el.id === element.id
+                      ? { ...el, customData: { ...el.customData, serverTerminalId: undefined } }
                       : el
                   )
               });

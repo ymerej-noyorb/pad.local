@@ -12,6 +12,9 @@ const TEXT = {
 const DEFAULT_WORKSPACE_ID = "default";
 const WORKSPACE_ID_PATTERN =
   /^(default|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const DEV_COMMAND_MAX_LENGTH = 1000;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTER_REGEX = /[\x00-\x1f\x7f]/;
 const SCENE_FILE_PREFIX = "scene-";
 const SCENE_FILE_SUFFIX = ".json";
 
@@ -36,13 +39,24 @@ export function workspaceIdFromSceneFile(name: string): string | null {
   return WORKSPACE_ID_PATTERN.test(id) ? id : null;
 }
 
+// A single line: a line break would run a second command that the user has not seen.
+export function isValidDevCommand(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.trim() !== "" &&
+    value.length <= DEV_COMMAND_MAX_LENGTH &&
+    !CONTROL_CHARACTER_REGEX.test(value)
+  );
+}
+
 function isValidWorkspace(value: unknown): value is Workspace {
   const workspace = value as Partial<Workspace> | null;
   return (
     typeof workspace?.id === "string" &&
     WORKSPACE_ID_PATTERN.test(workspace.id) &&
     typeof workspace.name === "string" &&
-    (workspace.folder === undefined || typeof workspace.folder === "string")
+    (workspace.folder === undefined || typeof workspace.folder === "string") &&
+    (workspace.devCommand === undefined || isValidDevCommand(workspace.devCommand))
   );
 }
 
@@ -58,6 +72,17 @@ function parseWorkspacesState(json: string): WorkspacesState | null {
   if (workspaces.length === 0) return null;
   const active = workspaces.find((workspace) => workspace.id === parsed.activeId);
   return { workspaces, activeId: (active ?? workspaces[0]).id };
+}
+
+// Commands run as soon as their workspace opens: never trust the ones of an imported file.
+export function removeDevCommands(json: string): string {
+  const importedState = parseWorkspacesState(json);
+  if (!importedState) return json;
+  const workspaces = importedState.workspaces.map((workspace) => ({
+    ...workspace,
+    devCommand: undefined
+  }));
+  return JSON.stringify({ ...importedState, workspaces }, null, 2);
 }
 
 export function loadWorkspaces(): void {
@@ -109,10 +134,20 @@ export function getWorkspaceFolder(id: string): string | undefined {
   return state.workspaces.find((workspace) => workspace.id === id)?.folder;
 }
 
+export function getActiveDevCommand(): string | undefined {
+  return state.workspaces.find((workspace) => workspace.id === state.activeId)?.devCommand;
+}
+
+// The command typed the last time this folder was opened.
+export function getLastDevCommand(folder: string): string | undefined {
+  return state.workspaces.findLast((workspace) => workspace.folder === folder)?.devCommand;
+}
+
 export function setWorkspaceFolder(id: string, folder: string): void {
   const workspace = state.workspaces.find((workspace) => workspace.id === id);
   if (!workspace) return;
   workspace.folder = folder;
+  delete workspace.devCommand; // it belongs to the previous folder
   persistWorkspaces();
 }
 
@@ -120,9 +155,13 @@ export function getWorkspacesState(): WorkspacesState {
   return state;
 }
 
-export function createWorkspace(name: string, folder?: string): WorkspacesState {
+export function createWorkspace(
+  name: string,
+  folder?: string,
+  devCommand?: string
+): WorkspacesState {
   const id = crypto.randomUUID();
-  state.workspaces.push({ id, name, folder });
+  state.workspaces.push({ id, name, folder, devCommand });
   state.activeId = id;
   persistWorkspaces();
   return state;
