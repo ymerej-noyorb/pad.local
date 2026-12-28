@@ -14,7 +14,7 @@ import UpdateNotice from "./components/Update/UpdateNotice";
 import { useScene } from "./hooks/useScene";
 import { createScrollLock } from "./lib/lockEmbeddables";
 import { colors } from "./theme";
-import type { AiProvider, EditorType, Workspace } from "../../shared/types";
+import type { AgentType, AiProvider, EditorType, Workspace } from "../../shared/types";
 
 const EMBEDDABLE_TYPE_EDITOR = "editor";
 const EMBEDDABLE_TYPE_TERMINAL = "terminal";
@@ -90,6 +90,12 @@ export default function App(): React.JSX.Element {
     }
   }
 
+  async function handleChooseWorkspaceFolder(id: string): Promise<boolean> {
+    const updated = await window.api.chooseWorkspaceFolder(id);
+    setWorkspaces(updated.workspaces);
+    return updated.workspaces.some((workspace) => workspace.id === id && workspace.folder);
+  }
+
   const renderEmbeddable = useCallback<
     NonNullable<React.ComponentProps<typeof Excalidraw>["renderEmbeddable"]>
   >(
@@ -104,7 +110,15 @@ export default function App(): React.JSX.Element {
 
       if (type === EMBEDDABLE_TYPE_TERMINAL) {
         const shell = (element.customData?.shell ?? "") as string;
-        return <TerminalPanel id={element.id} shell={shell} scrollLocked={scrollLocked} />;
+        const agentType = element.customData?.agentType as AgentType | undefined;
+        return (
+          <TerminalPanel
+            id={element.id}
+            shell={shell}
+            agentType={agentType}
+            scrollLocked={scrollLocked}
+          />
+        );
       }
 
       if (type === EMBEDDABLE_TYPE_AI) {
@@ -218,6 +232,7 @@ export default function App(): React.JSX.Element {
                     onRenameWorkspace={handleRenameWorkspace}
                     onCreateWorkspace={handleCreateWorkspace}
                     onDeleteWorkspace={handleDeleteWorkspace}
+                    onChooseWorkspaceFolder={handleChooseWorkspaceFolder}
                   />
                 </div>
               </div>

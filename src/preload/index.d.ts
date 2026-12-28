@@ -1,5 +1,6 @@
 import { ElectronAPI } from "@electron-toolkit/preload";
 import type {
+  AgentInfo,
   EditorType,
   EditorError,
   EditorInfo,
@@ -18,6 +19,7 @@ declare global {
       renameWorkspace: (id: string, name: string) => Promise<WorkspacesState>;
       deleteWorkspace: (id: string) => Promise<WorkspacesState>;
       switchWorkspace: (id: string) => Promise<WorkspacesState>;
+      chooseWorkspaceFolder: (id: string) => Promise<WorkspacesState>;
 
       saveScene: (workspaceId: string, json: string) => Promise<void>;
       saveSceneSync: (workspaceId: string, json: string) => void;
@@ -33,6 +35,7 @@ declare global {
       loadEditorUrl: (type: EditorType) => Promise<string | null>;
       saveEditorUrl: (type: EditorType, url: string) => Promise<void>;
 
+      detectAgents: () => Promise<AgentInfo[]>;
       detectShells: () => Promise<ShellInfo[]>;
 
       browserSetTouchEmulation: (webContentsId: number, enabled: boolean) => Promise<void>;

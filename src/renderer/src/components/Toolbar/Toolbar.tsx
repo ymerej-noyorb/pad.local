@@ -9,6 +9,7 @@ import {
   IconBrandGithubCopilot,
   IconCode,
   IconTerminal,
+  IconRobot,
   IconSparkles,
   IconWorld,
   IconInfoCircle,
@@ -17,6 +18,8 @@ import {
 import { createEmbeddableElement } from "../../lib/createEmbeddable";
 import { normalizeUrl } from "../../lib/normalizeUrl";
 import type {
+  AgentInfo,
+  AgentType,
   AiProvider,
   EditorType,
   EditorInfo,
@@ -40,6 +43,8 @@ interface Props {
   onRenameWorkspace: (id: string, name: string) => void;
   onCreateWorkspace: () => void;
   onDeleteWorkspace: (id: string) => void;
+  // Resolves to false when the user closes the dialog without choosing.
+  onChooseWorkspaceFolder: (id: string) => Promise<boolean>;
 }
 
 const ICON_PX = 20;
@@ -53,6 +58,9 @@ const TEXT = {
   workspaces: "Workspaces",
   addEditor: "New editor",
   addTerminal: "New terminal",
+  addAgent: "New agent",
+  noAgent:
+    "No coding agent found. Install one, such as Claude Code or Codex, then restart the app.",
   addAi: "New AI",
   addBrowser: "New browser",
   about: "About"
@@ -65,11 +73,24 @@ const EDITOR_ICONS: Record<EditorType, React.JSX.Element> = {
   vscodium: <Icon name="vscodium" size={ICON_PX} />
 };
 
+const AGENT_ICONS: Record<AgentType, React.JSX.Element> = {
+  claude: <Icon name="claude" size={SI_ICON_PX} />,
+  copilot: <IconBrandGithubCopilot size={ICON_PX} stroke={TABLER_STROKE} />,
+  codex: <IconBrandOpenai size={ICON_PX} stroke={TABLER_STROKE} />,
+  cursor: <Icon name="cursor" size={SI_ICON_PX} />,
+  antigravity: <IconRobot size={ICON_PX} stroke={TABLER_STROKE} />,
+  opencode: <Icon name="opencode" size={SI_ICON_PX} />,
+  pi: <Icon name="pi" size={SI_ICON_PX} />,
+  mistral: <Icon name="mistral" size={SI_ICON_PX} />,
+  grok: <IconRobot size={ICON_PX} stroke={TABLER_STROKE} />
+};
+
 const AI_ICONS: Record<AiProvider, React.JSX.Element> = {
   claude: <Icon name="claude" size={SI_ICON_PX} />,
   chatgpt: <IconBrandOpenai size={ICON_PX} stroke={TABLER_STROKE} />,
   gemini: <Icon name="gemini" size={SI_ICON_PX} />,
   copilot: <IconBrandGithubCopilot size={ICON_PX} stroke={TABLER_STROKE} />,
+  deepseek: <Icon name="deepseek" size={SI_ICON_PX} />,
   perplexity: <Icon name="perplexity" size={SI_ICON_PX} />,
   mistral: <Icon name="mistral" size={SI_ICON_PX} />
 };
@@ -155,19 +176,23 @@ export default function Toolbar({
   onSwitchWorkspace,
   onRenameWorkspace,
   onCreateWorkspace,
-  onDeleteWorkspace
+  onDeleteWorkspace,
+  onChooseWorkspaceFolder
 }: Props): React.JSX.Element {
   const [editorOptions, setEditorOptions] = useState<PickerOption[]>([]);
   const [detectedEditors, setDetectedEditors] = useState<EditorInfo[]>([]);
   const [shellOptions, setShellOptions] = useState<PickerOption[]>([]);
+  // Null until detection ends.
+  const [agentOptions, setAgentOptions] = useState<PickerOption[] | null>(null);
   const [activePicker, setActivePicker] = useState<
-    "workspace" | "editor" | "terminal" | "ai" | "browser" | "about" | "storage" | null
+    "workspace" | "editor" | "terminal" | "agent" | "ai" | "browser" | "about" | "storage" | null
   >(null);
 
   const toolbarRef = useRef<HTMLDivElement>(null);
   const workspaceButtonRef = useRef<HTMLButtonElement>(null);
   const editorButtonRef = useRef<HTMLButtonElement>(null);
   const terminalButtonRef = useRef<HTMLButtonElement>(null);
+  const agentButtonRef = useRef<HTMLButtonElement>(null);
   const aiButtonRef = useRef<HTMLButtonElement>(null);
   const browserButtonRef = useRef<HTMLButtonElement>(null);
   const aboutButtonRef = useRef<HTMLButtonElement>(null);
@@ -189,6 +214,15 @@ export default function Toolbar({
           value: shell.path,
           label: shell.label,
           icon: getShellIcon(shell.label)
+        }))
+      );
+    });
+    window.api.detectAgents().then((agents: AgentInfo[]) => {
+      setAgentOptions(
+        agents.map((agent) => ({
+          value: agent.type,
+          label: agent.label,
+          icon: AGENT_ICONS[agent.type]
         }))
       );
     });
@@ -222,6 +256,24 @@ export default function Toolbar({
     const newElement = createEmbeddableElement(
       "terminal",
       { shell },
+      scrollX,
+      scrollY,
+      zoom.value,
+      existingElements
+    );
+    excalidrawAPI.updateScene({ elements: [...existingElements, newElement] });
+  }
+
+  async function handleAgentSelect(agentType: string): Promise<void> {
+    setActivePicker(null);
+    // An agent works on the files around it: never start one in the home folder.
+    const hasFolder = workspaces.some(({ id, folder }) => id === activeWorkspaceId && folder);
+    if (!hasFolder && !(await onChooseWorkspaceFolder(activeWorkspaceId))) return;
+    const { scrollX, scrollY, zoom } = excalidrawAPI.getAppState();
+    const existingElements = excalidrawAPI.getSceneElements();
+    const newElement = createEmbeddableElement(
+      "terminal",
+      { agentType },
       scrollX,
       scrollY,
       zoom.value,
@@ -284,6 +336,12 @@ export default function Toolbar({
           onClick={() => setActivePicker(activePicker === "terminal" ? null : "terminal")}
         />
         <ToolButton
+          buttonRef={agentButtonRef}
+          icon={<IconRobot size={ICON_PX} stroke={TABLER_STROKE} />}
+          title={TEXT.addAgent}
+          onClick={() => setActivePicker(activePicker === "agent" ? null : "agent")}
+        />
+        <ToolButton
           buttonRef={aiButtonRef}
           icon={<IconSparkles size={ICON_PX} stroke={TABLER_STROKE} />}
           title={TEXT.addAi}
@@ -315,6 +373,7 @@ export default function Toolbar({
           onRename={onRenameWorkspace}
           onCreate={onCreateWorkspace}
           onDelete={onDeleteWorkspace}
+          onChooseFolder={onChooseWorkspaceFolder}
         />
       )}
 
@@ -334,6 +393,17 @@ export default function Toolbar({
           onSelect={handleShellSelect}
           onClose={() => setActivePicker(null)}
           anchorRef={terminalButtonRef}
+          positionRef={toolbarRef}
+        />
+      )}
+
+      {activePicker === "agent" && agentOptions && (
+        <Picker
+          options={agentOptions}
+          emptyMessage={TEXT.noAgent}
+          onSelect={handleAgentSelect}
+          onClose={() => setActivePicker(null)}
+          anchorRef={agentButtonRef}
           positionRef={toolbarRef}
         />
       )}

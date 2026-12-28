@@ -11,7 +11,7 @@
 
 > Your local-first dev workspace. Build once, everything you need, zero infrastructure cost.
 
-pad.local is a desktop app inspired by [pad.ws](https://github.com/coderamp-labs/pad.ws), stripped down to its essence: a whiteboard, a code editor, a terminal, an AI panel, and a browser — all in one window, running entirely on your machine.
+pad.local is a desktop app inspired by [pad.ws](https://github.com/coderamp-labs/pad.ws), stripped down to its essence: a whiteboard, a code editor, a terminal, your coding agents, an AI panel, and a browser — all in one window, running entirely on your machine.
 
 Open source. No cloud. No auth. No database.
 
@@ -24,12 +24,13 @@ Open source. No cloud. No auth. No database.
 | 🎨 Whiteboard  | Excalidraw — the canvas everything lives in                                                                     |
 | 💻 Code editor | VS Code, Cursor, Windsurf, or VSCodium (`serve-web`) — your extensions, your settings                           |
 | 🖥️ Terminal    | xterm.js + node-pty                                                                                             |
-| 🤖 AI          | Claude, ChatGPT, Gemini, Copilot, Perplexity, Mistral                                                           |
+| 🦾 Agent       | Claude Code, GitHub Copilot, Codex, Cursor CLI, Antigravity, OpenCode, Pi, Mistral Vibe, or Grok, in a terminal |
+| 🤖 AI          | Claude, ChatGPT, Gemini, Copilot, DeepSeek, Perplexity, Mistral                                                 |
 | 🌐 Browser     | Embedded webview with address bar, device presets (Firefox list + custom sizes), touch simulation, and DevTools |
 
 All panels live as nodes inside the Excalidraw canvas — drag them anywhere, resize them, draw around them. Any panel can go fullscreen with F11 (Windows / Linux) or Ctrl+Cmd+F (macOS) — Escape to exit.
 
-You can organize your work across multiple **workspaces** — independent canvases, each with its own layout of panels. Switch, create, rename, or delete workspaces from the toolbar.
+You can organize your work across multiple **workspaces** — independent canvases, each with its own layout of panels. Switch, create, rename, or delete workspaces from the toolbar. Give a workspace a **folder** and its new terminals, agents, and editors open there.
 
 ![pad.local screenshot](docs/screenshot.png)
 
@@ -96,6 +97,7 @@ When you launch pad.local, Electron loads Excalidraw fullscreen. From there:
 - **Workspaces** → the folders icon in the toolbar opens the workspace switcher; each workspace is an independent canvas with its own layout of panels; create, rename, delete, or switch workspaces instantly — terminal sessions and editor servers survive the switch
 - **New editor** → a picker lists the VS Code forks detected on your machine (VS Code, Cursor, Windsurf, VSCodium) → selecting one spawns its `serve-web` server on demand and embeds it as a canvas node
 - **New terminal** → a picker lists the shells detected on your OS → selecting one spawns a PTY and embeds it as a canvas node
+- **New agent** → a picker lists the coding agents installed on your machine → selecting one starts it in a terminal, in the workspace folder (pad.local asks for one the first time); the agent uses your own account and settings
 - **New AI** → a picker lists all supported AI providers → selecting one opens the provider's web interface in a webview node, authenticated via your own session (no API key needed)
 - **New browser** → a blank browser node appears instantly with an address bar — type a URL and hit Enter to load it; pick a device from the preset dropdown (full Firefox device list + custom sizes) to resize the node instantly; enable touch simulation for phone/tablet presets to test touch interactions; open the embedded DevTools to inspect the page
 
@@ -109,6 +111,8 @@ pad.local itself runs locally and has no server of its own. The AI and Browser p
 
 - Workspace list and active workspace → `workspaces.json` in Electron's userData folder (next to the app, in `padlocal-data`, for the portable Windows zip)
 - Each workspace canvas (elements, positions, zoom level) → `scene-{workspaceId}.json` — one file per workspace
+- Workspace folder → restored on next launch; choosing another one also resets the last folder opened in its editors
+- Agent → started again on next launch, in a new session
 - Terminal working directory → restored on next launch (zsh and fish only via OSC 7)
 - Editor last opened folder/workspace → restored on next launch
 - AI sessions → persistent per provider (you stay logged in across restarts)

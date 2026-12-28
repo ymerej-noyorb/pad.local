@@ -12,7 +12,25 @@ export interface ShellInfo {
   label: string;
 }
 
-export type AiProvider = "claude" | "chatgpt" | "gemini" | "copilot" | "perplexity" | "mistral";
+// Coding agents that run in a terminal.
+export type AgentType =
+  | "claude"
+  | "copilot"
+  | "codex"
+  | "cursor"
+  | "antigravity"
+  | "opencode"
+  | "pi"
+  | "mistral"
+  | "grok";
+
+export interface AgentInfo {
+  type: AgentType;
+  label: string;
+}
+
+export type AiProvider =
+  "claude" | "chatgpt" | "gemini" | "copilot" | "deepseek" | "perplexity" | "mistral";
 
 export interface AiProviderInfo {
   id: AiProvider;
@@ -23,6 +41,8 @@ export interface AiProviderInfo {
 export interface Workspace {
   id: string;
   name: string;
+  // Where new terminals, agents and editors start.
+  folder?: string;
 }
 
 export interface WorkspacesState {
