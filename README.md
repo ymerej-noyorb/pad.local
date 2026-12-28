@@ -4,7 +4,7 @@
 
 # pad.local
 
-**Choose a folder. Your editor, coding agent, dev server and page open side by side.**
+**Sketch it. Code it. Same canvas.**
 
 [Download](#download) · [Website](https://padlocal.vercel.app) · [How it works](docs/how-it-works.md) · [Contributing](CONTRIBUTING.md)
 
@@ -13,18 +13,18 @@
 
 </div>
 
-![A project opens in pad.local, then a coding agent changes the page, which updates next to it](docs/demo.gif)
+![A project opens in pad.local, a search box is sketched next to the page, then a coding agent adds it to the code and the page updates](docs/demo.gif)
 
-pad.local is a desktop app that puts your development tools on an [Excalidraw](https://github.com/excalidraw/excalidraw) canvas. It runs on your machine: no account, no cloud, no database.
+pad.local is a desktop app that puts your editor, coding agent, terminal and browser on an infinite [Excalidraw](https://github.com/excalidraw/excalidraw) canvas. Choose a folder and the whole project opens, with room to plan, draw and take notes around it. It runs on your machine: no account, no cloud, no database.
 
 ## What you can do
 
+- **Plan next to your code.** Draw a mockup, write notes and link them to your panels with arrows. Each workspace has its own canvas.
 - **Open a project in one go.** pad.local starts the editor, the agent and the `dev` or `start` script of your `package.json`, then shows the page. You see what will run before anything starts.
 - **Use your own editor.** VS Code, Cursor, Windsurf or VSCodium, right on the canvas.
 - **Use your own agent.** Claude Code, GitHub Copilot, Codex, Cursor CLI, Antigravity, OpenCode, Pi, Mistral Vibe or Grok, with your own account.
 - **Check the page at any size.** The browser panel has device presets, touch simulation and DevTools.
 - **Keep AI chats close.** Claude, ChatGPT, Gemini, Copilot, DeepSeek, Perplexity and Mistral open next to your code.
-- **Draw around it all.** Move, resize and annotate the panels, with one canvas per workspace.
 
 ## Download
 

@@ -1,6 +1,6 @@
 # How pad.local works
 
-![A project open in pad.local: editor, coding agent, development server and page](screenshot.png)
+![A project open in pad.local: editor, coding agent, development server and page, with a plan drawn next to them](screenshot.png)
 
 pad.local is an [Electron](https://www.electronjs.org/) app. The window is an [Excalidraw](https://github.com/excalidraw/excalidraw) canvas, and each panel is an element of that canvas. Press F11 (Windows and Linux) or Ctrl+Cmd+F (macOS) to show a panel full screen, and Escape to leave.
 
