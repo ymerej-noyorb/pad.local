@@ -50,7 +50,7 @@ pad.local tells you when a new version is available. See [how to update](docs/ho
 
 ## Run from source
 
-You need [Node.js](https://nodejs.org) 22.12 or later.
+You need [Node.js](https://nodejs.org) 22.19 or later.
 
 ```bash
 git clone https://github.com/ymerej-noyorb/pad.local

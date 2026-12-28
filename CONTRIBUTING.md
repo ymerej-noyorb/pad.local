@@ -6,7 +6,7 @@ Thanks for taking the time to contribute!
 
 ## 🔧 Prerequisites
 
-- Node.js 22.12+ (24 LTS recommended)
+- Node.js 22.19+ (24 LTS recommended)
 - At least one of: VS Code, Cursor, Windsurf, or VSCodium
 
 ## ⚡ Setup
