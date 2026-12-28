@@ -2,14 +2,20 @@ import { useEffect, useRef } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
+import type { TerminalOutput } from "../../../../shared/types";
 
 declare global {
   interface Window {
     terminalApi: {
-      terminalSpawn: (id: string, shell: string, cols: number, rows: number) => Promise<void>;
+      terminalSpawn: (
+        id: string,
+        shell: string,
+        cols: number,
+        rows: number
+      ) => Promise<TerminalOutput>;
       terminalWrite: (id: string, data: string) => Promise<void>;
       terminalResize: (id: string, cols: number, rows: number) => Promise<void>;
-      onTerminalData: (callback: (id: string, data: string) => void) => () => void;
+      onTerminalData: (callback: (id: string, output: TerminalOutput) => void) => () => void;
     };
   }
 }
@@ -47,17 +53,39 @@ export default function TerminalPage(): React.JSX.Element {
     xterm.open(container);
     fitAddon.fit();
 
-    window.terminalApi.terminalSpawn(id, shell, xterm.cols, xterm.rows).catch((error: Error) => {
-      xterm.write(TEXT.unavailable(error.message.replace(IPC_ERROR_PREFIX_REGEX, "")));
+    let writtenEnd = 0;
+    // Live output received while the history is on its way.
+    let pendingOutputs: TerminalOutput[] | null = [];
+
+    const writeOutput = ({ data, end }: TerminalOutput): void => {
+      if (end <= writtenEnd) return; // already part of the history
+      xterm.write(data);
+      writtenEnd = end;
+    };
+
+    const removeDataListener = window.terminalApi.onTerminalData((dataId, output) => {
+      if (dataId !== id) return;
+      if (pendingOutputs) pendingOutputs.push(output);
+      else writeOutput(output);
     });
 
-    xterm.onData((data) => {
-      window.terminalApi.terminalWrite(id, data).catch(() => undefined);
-    });
-
-    const removeDataListener = window.terminalApi.onTerminalData((dataId, data) => {
-      if (dataId === id) xterm.write(data);
-    });
+    window.terminalApi
+      .terminalSpawn(id, shell, xterm.cols, xterm.rows)
+      .then((history) => {
+        writtenEnd = history.end;
+        xterm.write(history.data, () => {
+          // Only now: xterm answers the queries found in the history, and the shell would take
+          // these late answers for typed text.
+          xterm.onData((data) => {
+            window.terminalApi.terminalWrite(id, data).catch(() => undefined);
+          });
+        });
+        pendingOutputs?.forEach(writeOutput);
+        pendingOutputs = null;
+      })
+      .catch((error: Error) => {
+        xterm.write(TEXT.unavailable(error.message.replace(IPC_ERROR_PREFIX_REGEX, "")));
+      });
 
     let resizeTimer: ReturnType<typeof setTimeout> | null = null;
     const observer = new ResizeObserver(() => {

@@ -8,7 +8,7 @@ import { connect } from "net";
 import { BrowserWindow } from "electron";
 import { EDITOR_FALLBACK_PORTS, EDITOR_PORTS } from "../constants";
 import { getEditorBinary } from "./detect";
-import type { EditorType } from "../../shared/types";
+import type { EditorError, EditorType } from "../../shared/types";
 
 const POLL_INTERVAL_MS = 500;
 const PORT_CHECK_TIMEOUT_MS = 300;
@@ -22,7 +22,7 @@ interface EditorSession {
 }
 
 const sessions = new Map<EditorType, EditorSession>();
-const erroredTypes = new Set<EditorType>();
+const errors = new Map<EditorType, EditorError>();
 // Editors start one at a time so that two of them never pick the same port.
 let launchQueue: Promise<void> = Promise.resolve();
 
@@ -135,15 +135,17 @@ function broadcastReady(type: EditorType): void {
   });
 }
 
-function broadcastError(type: EditorType): void {
-  erroredTypes.add(type);
+function broadcastError(type: EditorType, error: EditorError): void {
+  errors.set(type, error);
   BrowserWindow.getAllWindows().forEach((window) => {
-    window.webContents.send("editor:error", type);
+    window.webContents.send("editor:error", type, error);
   });
 }
 
 // Resolves once the port is known, not when the editor is ready.
 export function startEditor(type: EditorType): Promise<void> {
+  // A new panel is a new attempt.
+  errors.delete(type);
   launchQueue = launchQueue.catch(() => undefined).then(() => launchEditor(type));
   return launchQueue;
 }
@@ -155,16 +157,14 @@ async function launchEditor(type: EditorType): Promise<void> {
 
   const binary = getEditorBinary(type);
   if (!binary) {
-    BrowserWindow.getAllWindows().forEach((window) => {
-      window.webContents.send("editor:error", type);
-    });
+    broadcastError(type, "notFound");
     return;
   }
 
   const port = await findFreePort(type);
   if (port === null) {
     console.error(`[editor:${type}] No free port to start serve-web`);
-    broadcastError(type);
+    broadcastError(type, "startFailed");
     return;
   }
 
@@ -178,12 +178,16 @@ async function launchEditor(type: EditorType): Promise<void> {
     stopPoll(session);
     console.error(`[editor:${type}] Failed to start serve-web:`, error.message);
     sessions.delete(type);
-    broadcastError(type);
+    broadcastError(type, "startFailed");
   });
 
-  editorProcess.on("exit", () => {
+  editorProcess.on("exit", (code) => {
     stopPoll(session);
-    if (sessions.get(type) === session) sessions.delete(type);
+    if (sessions.get(type) !== session) return; // stopped by stopEditor
+    sessions.delete(type);
+    if (session.ready) return;
+    console.error(`[editor:${type}] serve-web stopped while starting, exit code ${code}`);
+    broadcastError(type, "startFailed");
   });
 
   session.pollTimer = setInterval(() => {
@@ -206,8 +210,8 @@ export function getEditorReady(type: EditorType): boolean {
   return sessions.get(type)?.ready ?? false;
 }
 
-export function getEditorError(type: EditorType): boolean {
-  return erroredTypes.has(type);
+export function getEditorError(type: EditorType): EditorError | null {
+  return errors.get(type) ?? null;
 }
 
 export function getEditorPort(type: EditorType): number {

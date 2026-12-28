@@ -1,19 +1,20 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { TerminalOutput } from "../shared/types";
 
 const terminalApi = {
-  terminalSpawn: (id: string, shell: string, cols: number, rows: number): Promise<void> =>
+  terminalSpawn: (id: string, shell: string, cols: number, rows: number): Promise<TerminalOutput> =>
     ipcRenderer.invoke("terminal:spawn", id, shell, cols, rows),
   terminalWrite: (id: string, data: string): Promise<void> =>
     ipcRenderer.invoke("terminal:write", id, data),
   terminalResize: (id: string, cols: number, rows: number): Promise<void> =>
     ipcRenderer.invoke("terminal:resize", id, cols, rows),
 
-  onTerminalData: (callback: (id: string, data: string) => void): (() => void) => {
+  onTerminalData: (callback: (id: string, output: TerminalOutput) => void): (() => void) => {
     const handler = (
       _event: Electron.IpcRendererEvent,
-      payload: { id: string; data: string }
+      { id, data, end }: { id: string } & TerminalOutput
     ): void => {
-      callback(payload.id, payload.data);
+      callback(id, { data, end });
     };
     ipcRenderer.on("terminal:data", handler);
     return () => {

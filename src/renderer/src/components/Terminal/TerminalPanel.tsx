@@ -43,9 +43,9 @@ export default function Terminal({ id, shell, scrollLocked }: TerminalProps): Re
   // The PTY broadcasts via BrowserWindow.getAllWindows() which reaches this renderer;
   // the webview has its own context and must receive data via webview.send().
   useEffect(() => {
-    const removeDataListener = window.api.onTerminalData((dataId, data) => {
+    const removeDataListener = window.api.onTerminalData((dataId, output) => {
       if (dataId !== id) return;
-      webviewRef.current?.send("terminal:data", { id: dataId, data });
+      webviewRef.current?.send("terminal:data", { id: dataId, ...output });
     });
     return removeDataListener;
   }, [id]);

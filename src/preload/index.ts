@@ -1,7 +1,15 @@
 import { contextBridge, ipcRenderer, shell } from "electron";
 import { electronAPI } from "@electron-toolkit/preload";
 import { join } from "path";
-import type { EditorType, EditorInfo, ShellInfo, WorkspacesState, DataFile } from "../shared/types";
+import type {
+  EditorType,
+  EditorError,
+  EditorInfo,
+  ShellInfo,
+  TerminalOutput,
+  WorkspacesState,
+  DataFile
+} from "../shared/types";
 
 const api = {
   listWorkspaces: (): Promise<WorkspacesState> => ipcRenderer.invoke("workspace:list"),
@@ -33,10 +41,14 @@ const api = {
       ipcRenderer.removeListener("editor:ready", handler);
     };
   },
-  checkEditorError: (type: EditorType): Promise<boolean> =>
+  checkEditorError: (type: EditorType): Promise<EditorError | null> =>
     ipcRenderer.invoke("editor:error?", type),
-  onEditorError: (callback: (type: EditorType) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, type: EditorType): void => callback(type);
+  onEditorError: (callback: (type: EditorType, error: EditorError) => void): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      type: EditorType,
+      error: EditorError
+    ): void => callback(type, error);
     ipcRenderer.on("editor:error", handler);
     return () => {
       ipcRenderer.removeListener("editor:error", handler);
@@ -50,7 +62,7 @@ const api = {
 
   detectShells: (): Promise<ShellInfo[]> => ipcRenderer.invoke("shell:detect"),
 
-  terminalSpawn: (id: string, shell: string, cols: number, rows: number): Promise<void> =>
+  terminalSpawn: (id: string, shell: string, cols: number, rows: number): Promise<TerminalOutput> =>
     ipcRenderer.invoke("terminal:spawn", id, shell, cols, rows),
   terminalWrite: (id: string, data: string): Promise<void> =>
     ipcRenderer.invoke("terminal:write", id, data),
@@ -70,12 +82,12 @@ const api = {
 
   terminalPreloadPath: join(__dirname, "terminal.js"),
 
-  onTerminalData: (callback: (id: string, data: string) => void): (() => void) => {
+  onTerminalData: (callback: (id: string, output: TerminalOutput) => void): (() => void) => {
     const handler = (
       _event: Electron.IpcRendererEvent,
-      payload: { id: string; data: string }
+      { id, data, end }: { id: string } & TerminalOutput
     ): void => {
-      callback(payload.id, payload.data);
+      callback(id, { data, end });
     };
     ipcRenderer.on("terminal:data", handler);
     return () => {
