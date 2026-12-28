@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PickerOptions, type PickerOption } from "../Toolbar/Picker";
 
 const Z_INDEX = 9999;
 const BORDER_RADIUS = 8;
@@ -16,11 +17,16 @@ export default function BrowserUrlInput({
   anchorRef,
   positionRef,
   onSubmit,
+  options,
+  onSelect,
   onClose
 }: {
   anchorRef: React.RefObject<HTMLButtonElement | null>;
   positionRef?: React.RefObject<HTMLElement | null>;
   onSubmit: (url: string) => void;
+  // Sites offered below the address.
+  options: PickerOption[];
+  onSelect: (value: string) => void;
   onClose: () => void;
 }): React.JSX.Element | null {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -59,10 +65,11 @@ export default function BrowserUrlInput({
       if (event.key === "Escape") onClose();
     }
     document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
+    // Capture phase: Excalidraw stops the event before it bubbles up to the document.
+    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [anchorRef, onClose]);
 
@@ -114,6 +121,7 @@ export default function BrowserUrlInput({
           boxSizing: "border-box"
         }}
       />
+      <PickerOptions options={options} onSelect={onSelect} />
     </div>
   );
 }

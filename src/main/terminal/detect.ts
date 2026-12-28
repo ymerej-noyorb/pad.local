@@ -2,6 +2,10 @@ import { existsSync, readFileSync } from "fs";
 import { join, basename } from "path";
 import type { ShellInfo } from "../../shared/types";
 
+const TEXT = {
+  noShell: "No shell found"
+} as const;
+
 const WINDOWS_SHELL_CANDIDATES: Array<{ path: string; label: string }> = [
   {
     path: join(process.env.PROGRAMFILES ?? "C:\\Program Files", "PowerShell", "7", "pwsh.exe"),
@@ -56,4 +60,24 @@ function normalizeShellPath(path: string): string {
 export function findDetectedShell(shellPath: string): ShellInfo | undefined {
   const normalizedPath = normalizeShellPath(shellPath);
   return detectShells().find(({ path }) => normalizeShellPath(path) === normalizedPath);
+}
+
+export interface CommandShell {
+  shell: string;
+  shellArgs: string[];
+}
+
+export function getUnixShell(): string | null {
+  return (findDetectedShell(process.env.SHELL ?? "") ?? detectShells()[0])?.path ?? null;
+}
+
+// The shell in which pad.local types a command itself.
+export function getCommandShell(): CommandShell {
+  if (process.platform === "win32") {
+    return { shell: process.env.COMSPEC ?? "cmd.exe", shellArgs: [] };
+  }
+  const shell = getUnixShell();
+  if (!shell) throw new Error(TEXT.noShell);
+  // A login shell reads the profiles in which agents and Node.js add themselves to the PATH.
+  return { shell, shellArgs: ["-l"] };
 }

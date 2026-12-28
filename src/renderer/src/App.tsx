@@ -12,8 +12,10 @@ import LoadingOverlay from "./components/LoadingOverlay";
 import Toolbar from "./components/Toolbar/Toolbar";
 import UpdateNotice from "./components/Update/UpdateNotice";
 import { useScene } from "./hooks/useScene";
+import { createProjectScene } from "./lib/createProjectScene";
 import { createScrollLock } from "./lib/lockEmbeddables";
 import { colors } from "./theme";
+import type { ProjectPanels } from "./types/project";
 import type { AgentType, AiProvider, EditorType, Workspace } from "../../shared/types";
 
 const EMBEDDABLE_TYPE_EDITOR = "editor";
@@ -75,6 +77,17 @@ export default function App(): React.JSX.Element {
     setActiveWorkspaceId(updated.activeId);
   }
 
+  async function handleOpenProject(panels: ProjectPanels): Promise<void> {
+    await forceSave();
+    const theme = excalidrawAPI?.getAppState().theme === "light" ? "light" : "dark";
+    const scene = createProjectScene(panels, theme);
+    const updated = await window.api.createProject();
+    // Saved first, so that the new workspace opens with its panels.
+    await window.api.saveScene(updated.activeId, JSON.stringify(scene));
+    setWorkspaces(updated.workspaces);
+    setActiveWorkspaceId(updated.activeId);
+  }
+
   async function handleRenameWorkspace(id: string, name: string): Promise<void> {
     const updated = await window.api.renameWorkspace(id, name);
     setWorkspaces(updated.workspaces);
@@ -116,6 +129,7 @@ export default function App(): React.JSX.Element {
             id={element.id}
             shell={shell}
             agentType={agentType}
+            devServer={element.customData?.devServer === "true"}
             scrollLocked={scrollLocked}
           />
         );
@@ -131,11 +145,13 @@ export default function App(): React.JSX.Element {
 
       if (type === EMBEDDABLE_TYPE_BROWSER) {
         const url = (element.customData?.url ?? "") as string;
+        const serverTerminalId = element.customData?.serverTerminalId as string | undefined;
         const touchCapable = (element.customData?.touchCapable ?? false) as boolean;
         const touchEnabled = (element.customData?.touchEnabled ?? false) as boolean;
         return (
           <BrowserPanel
             url={url}
+            serverTerminalId={serverTerminalId}
             touchCapable={touchCapable}
             touchEnabled={touchEnabled}
             width={element.width}
@@ -231,6 +247,7 @@ export default function App(): React.JSX.Element {
                     onSwitchWorkspace={handleSwitchWorkspace}
                     onRenameWorkspace={handleRenameWorkspace}
                     onCreateWorkspace={handleCreateWorkspace}
+                    onOpenProject={handleOpenProject}
                     onDeleteWorkspace={handleDeleteWorkspace}
                     onChooseWorkspaceFolder={handleChooseWorkspaceFolder}
                   />
