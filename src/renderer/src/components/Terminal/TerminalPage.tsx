@@ -84,8 +84,14 @@ export default function TerminalPage(): React.JSX.Element {
       return window.terminalApi.terminalSpawn(id, shell, cols, rows);
     };
 
+    const sendSize = (): void => {
+      window.terminalApi.terminalResize(id, xterm.cols, xterm.rows).catch(() => undefined);
+    };
+
     spawn()
       .then((history) => {
+        // The panel can reach its final size before the terminal exists to receive it.
+        sendSize();
         writtenEnd = history.end;
         xterm.write(history.data, () => {
           // Only now: xterm answers the queries found in the history, and the shell would take
@@ -106,7 +112,7 @@ export default function TerminalPage(): React.JSX.Element {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         fitAddon.fit();
-        window.terminalApi.terminalResize(id, xterm.cols, xterm.rows).catch(() => undefined);
+        sendSize();
       }, RESIZE_DEBOUNCE_MS);
     });
     observer.observe(container);
