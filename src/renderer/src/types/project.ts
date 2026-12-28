@@ -4,7 +4,8 @@ import type { AgentType, EditorType } from "../../../shared/types";
 export interface ProjectPanels {
   editorType: EditorType | null;
   agentType: AgentType | null;
-  // Runs the development command and shows the page it serves.
-  devServer: boolean;
+  // Runs this command and shows the page it serves.
+  devCommand: string | null;
+  // Plain terminal, when there is no command.
   shell: string | null;
 }

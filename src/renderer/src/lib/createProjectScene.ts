@@ -25,7 +25,7 @@ export function createProjectScene(panels: ProjectPanels, theme: "light" | "dark
 
   if (panels.editorType) addPanel("editor", { editorType: panels.editorType });
   if (panels.agentType) addPanel("terminal", { agentType: panels.agentType });
-  if (panels.devServer) {
+  if (panels.devCommand) {
     const serverTerminalId = addPanel("terminal", { devServer: "true" });
     // Opens the address printed by the server.
     addPanel("browser", { url: "", serverTerminalId });

@@ -27,7 +27,8 @@ const api = {
     ipcRenderer.invoke("workspace:chooseFolder", id),
 
   chooseProject: (): Promise<ProjectInfo | null> => ipcRenderer.invoke("project:choose"),
-  createProject: (): Promise<WorkspacesState> => ipcRenderer.invoke("project:create"),
+  createProject: (devCommand: string | null): Promise<WorkspacesState> =>
+    ipcRenderer.invoke("project:create", devCommand),
 
   saveScene: (workspaceId: string, json: string): Promise<void> =>
     ipcRenderer.invoke("scene:save", workspaceId, json),

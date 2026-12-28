@@ -43,6 +43,8 @@ interface BrowserPanelProps {
   scrollLocked: boolean;
   onResize: (width: number, height: number) => void;
   onUrlChange: (url: string) => void;
+  // The user typed the address of a server that does not print it: stop waiting for it.
+  onLeaveServer: () => void;
   onTouchStateChange: (touchCapable: boolean, touchEnabled: boolean) => void;
 }
 
@@ -57,6 +59,7 @@ export default function BrowserPanel({
   scrollLocked,
   onResize,
   onUrlChange,
+  onLeaveServer,
   onTouchStateChange
 }: BrowserPanelProps): React.JSX.Element {
   const [waitsForServer] = useState(
@@ -151,6 +154,7 @@ export default function BrowserPanel({
     setSrc(normalized);
     setAddressInput(normalized);
     onUrlChange(normalized);
+    if (waitsForServer && !src && isLocalUrl(normalized)) onLeaveServer();
   }
 
   function handleAddressKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {

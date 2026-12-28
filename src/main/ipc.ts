@@ -15,10 +15,12 @@ import {
 } from "./terminal";
 import { describeProject, findDevCommand } from "./project";
 import {
+  getActiveDevCommand,
   getActiveWorkspaceFolder,
   getWorkspaceFolder,
   getWorkspacesState,
   isKnownWorkspace,
+  isValidDevCommand,
   loadWorkspaces,
   createWorkspace,
   renameWorkspace,
@@ -79,9 +81,16 @@ export function registerIpcHandlers(): void {
     chosenProjectFolder = await askForFolder(event, "Open a project");
     return chosenProjectFolder && describeProject(chosenProjectFolder);
   });
-  ipcMain.handle("project:create", () => {
+  ipcMain.handle("project:create", (_event, devCommand: string | null) => {
     if (!chosenProjectFolder) throw new Error("No project folder chosen");
-    return createWorkspace(describeProject(chosenProjectFolder).name, chosenProjectFolder);
+    if (devCommand !== null && !isValidDevCommand(devCommand)) throw new Error("Invalid command");
+    // A command found from the project files is not saved, so that it follows their changes.
+    const isTyped = devCommand !== null && devCommand !== findDevCommand(chosenProjectFolder);
+    return createWorkspace(
+      describeProject(chosenProjectFolder).name,
+      chosenProjectFolder,
+      isTyped ? devCommand : undefined
+    );
   });
 
   ipcMain.handle("scene:load", (_event, workspaceId: string) => loadScene(workspaceId));
@@ -130,10 +139,10 @@ export function registerIpcHandlers(): void {
       return spawnTerminal(id, { shell: detectedShell.path, cols, rows });
     }
   );
-  // The command is read from the project again: the renderer never provides one.
+  // The command comes from the workspace or the project files, never from the terminal page.
   ipcMain.handle("devServer:spawn", (_event, id: string, cols: number, rows: number) => {
     const folder = getActiveWorkspaceFolder();
-    const command = (folder && findDevCommand(folder)) || undefined;
+    const command = (folder && (getActiveDevCommand() ?? findDevCommand(folder))) || undefined;
     return spawnTerminal(id, {
       ...getCommandShell(),
       command,
