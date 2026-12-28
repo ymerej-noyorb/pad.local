@@ -145,12 +145,29 @@ export default function BrowserPanel({
     const webview = webviewRef.current;
     if (!webview) return;
 
-    let touchActive = false;
+    let disposed = false;
+    // Kept while touch is active: getWebContentsId() throws once the webview has left the page,
+    // which is already the case when this effect is cleaned up.
+    let emulatedId: number | null = null;
+
+    const stopEmulation = (): void => {
+      if (emulatedId === null) return;
+      window.api.browserSetTouchEmulation(emulatedId, false);
+      emulatedId = null;
+    };
 
     const syncCdp = (inside: boolean): void => {
-      if (inside === touchActive) return;
-      touchActive = inside;
-      window.api.browserSetTouchEmulation(webview.getWebContentsId(), inside);
+      if (!inside) {
+        stopEmulation();
+        return;
+      }
+      if (emulatedId !== null) return;
+      try {
+        emulatedId = webview.getWebContentsId();
+      } catch {
+        return; // webview not ready yet, retried on the next poll
+      }
+      window.api.browserSetTouchEmulation(emulatedId, true);
     };
 
     // DOM mouse events are unreliable here: CDP setEmitTouchEventsForMouse operates at the
@@ -160,6 +177,7 @@ export default function BrowserPanel({
     const POLL_INTERVAL_MS = 50;
     const pollId = setInterval(async () => {
       const pos = await window.api.getCursorPosition();
+      if (disposed) return;
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) return;
       const inside =
@@ -168,10 +186,9 @@ export default function BrowserPanel({
     }, POLL_INTERVAL_MS);
 
     return () => {
+      disposed = true;
       clearInterval(pollId);
-      if (touchActive) {
-        window.api.browserSetTouchEmulation(webview.getWebContentsId(), false);
-      }
+      stopEmulation();
     };
   }, [touchEnabled]);
 
