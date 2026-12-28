@@ -1,7 +1,8 @@
 import { app, shell } from "electron";
 import { join } from "path";
 import { readdirSync, statSync, readFileSync, writeFileSync, unlinkSync } from "fs";
-import { getWorkspacesState } from "./workspaces";
+import { writeFileAtomicSync } from "./atomicWrite";
+import { getWorkspacesState, workspaceIdFromSceneFile } from "./workspaces";
 import type { DataFile } from "../shared/types";
 
 const BACKUP_VERSION = "1";
@@ -93,17 +94,11 @@ export function exportData(targetPath: string): void {
   writeFileSync(targetPath, archive, "utf-8");
 }
 
-const SCENE_ID_PATTERN = /^(default|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-
 function isAllowedFileName(name: string): boolean {
   if (name === "workspaces.json") return true;
   if (name === "editor-urls.json") return true;
   if (name === "terminal-cwds.json") return true;
-  if (name.startsWith("scene-") && name.endsWith(".json")) {
-    const id = name.slice("scene-".length, -".json".length);
-    return SCENE_ID_PATTERN.test(id);
-  }
-  return false;
+  return workspaceIdFromSceneFile(name) !== null;
 }
 
 export function importData(sourcePath: string): number {
@@ -113,13 +108,16 @@ export function importData(sourcePath: string): number {
   if (!archive.files || typeof archive.files !== "object" || Array.isArray(archive.files)) {
     throw new Error("Invalid backup file: missing 'files' field");
   }
-  let count = 0;
+  // Validate everything first so that a bad backup never leaves a partial import behind.
+  const imported: [name: string, content: string][] = [];
   for (const [name, content] of Object.entries(archive.files as Record<string, unknown>)) {
     if (!isAllowedFileName(name)) continue;
     if (typeof content !== "string") continue;
     JSON.parse(content); // throws if content is not valid JSON
-    writeFileSync(join(userDataPath, name), content, "utf-8");
-    count++;
+    imported.push([name, content]);
   }
-  return count;
+  for (const [name, content] of imported) {
+    writeFileAtomicSync(join(userDataPath, name), content);
+  }
+  return imported.length;
 }

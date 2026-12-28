@@ -1,7 +1,7 @@
 import { app } from "electron";
 import { join } from "path";
 import { existsSync, readFileSync } from "fs";
-import { writeFile } from "fs/promises";
+import { writeFileAtomic } from "../atomicWrite";
 
 function cwdsFilePath(): string {
   return join(app.getPath("userData"), "terminal-cwds.json");
@@ -18,5 +18,5 @@ export function loadTerminalCwds(): Record<string, string> {
 }
 
 export function saveTerminalCwds(cwds: Record<string, string>): Promise<void> {
-  return writeFile(cwdsFilePath(), JSON.stringify(cwds), "utf-8");
+  return writeFileAtomic(cwdsFilePath(), JSON.stringify(cwds));
 }

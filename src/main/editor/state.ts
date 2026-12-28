@@ -1,8 +1,8 @@
 import { app } from "electron";
 import { join } from "path";
 import { existsSync, readFileSync } from "fs";
-import { writeFile } from "fs/promises";
 import type { EditorType } from "../../shared/types";
+import { writeFileAtomic } from "../atomicWrite";
 import { getActiveWorkspaceId } from "../workspaces";
 
 function editorUrlFilePath(): string {
@@ -26,7 +26,7 @@ function loadAll(): Record<string, string> {
       }
     }
     if (needsWrite) {
-      writeFile(editorUrlFilePath(), JSON.stringify(migrated), "utf-8").catch(() => undefined);
+      writeFileAtomic(editorUrlFilePath(), JSON.stringify(migrated)).catch(() => undefined);
     }
     return migrated;
   } catch {
@@ -34,18 +34,28 @@ function loadAll(): Record<string, string> {
   }
 }
 
-// Loaded once at module init — avoids re-reading the file on every URL lookup.
-const urlCache: Record<string, string> = loadAll();
+// Loaded on first use, not at module init: index.ts may still have to set the userData path.
+let urlCache: Record<string, string> | null = null;
+
+function getUrls(): Record<string, string> {
+  urlCache ??= loadAll();
+  return urlCache;
+}
+
+export function resetEditorUrls(): void {
+  urlCache = null;
+}
 
 function urlKey(type: EditorType): string {
   return `${getActiveWorkspaceId()}:${type}`;
 }
 
 export function loadEditorUrl(type: EditorType): string | null {
-  return urlCache[urlKey(type)] ?? null;
+  return getUrls()[urlKey(type)] ?? null;
 }
 
 export async function saveEditorUrl(type: EditorType, url: string): Promise<void> {
-  urlCache[urlKey(type)] = url;
-  await writeFile(editorUrlFilePath(), JSON.stringify(urlCache), "utf-8");
+  const urls = getUrls();
+  urls[urlKey(type)] = url;
+  await writeFileAtomic(editorUrlFilePath(), JSON.stringify(urls));
 }

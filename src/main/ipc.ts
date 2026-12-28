@@ -1,12 +1,13 @@
 import { ipcMain, webContents, screen, BrowserWindow, dialog } from "electron";
-import { loadScene, saveScene } from "./scene";
+import { loadScene, saveScene, saveSceneSync, suspendSceneSaving } from "./scene";
 import { startEditor, getEditorReady, getEditorError, getEditorPort } from "./editor";
-import { loadEditorUrl, saveEditorUrl } from "./editor/state";
+import { loadEditorUrl, resetEditorUrls, saveEditorUrl } from "./editor/state";
 import { detectEditors } from "./editor/detect";
 import { detectShells, findDetectedShell } from "./terminal/detect";
-import { spawnTerminal, writeTerminal, resizeTerminal } from "./terminal";
+import { spawnTerminal, writeTerminal, resizeTerminal, resetTerminalCwds } from "./terminal";
 import {
   getWorkspacesState,
+  loadWorkspaces,
   createWorkspace,
   renameWorkspace,
   deleteWorkspace,
@@ -32,8 +33,19 @@ export function registerIpcHandlers(): void {
   ipcMain.handle("workspace:delete", (_event, id: string) => deleteWorkspace(id));
   ipcMain.handle("workspace:switch", (_event, id: string) => switchWorkspace(id));
 
-  ipcMain.handle("scene:load", loadScene);
-  ipcMain.handle("scene:save", (_event, json: string) => saveScene(json));
+  ipcMain.handle("scene:load", (_event, workspaceId: string) => loadScene(workspaceId));
+  ipcMain.handle("scene:save", (_event, workspaceId: string, json: string) =>
+    saveScene(workspaceId, json)
+  );
+  // Synchronous on purpose: the renderer sends it while its page is closing.
+  ipcMain.on("scene:saveSync", (event, workspaceId: string, json: string) => {
+    try {
+      saveSceneSync(workspaceId, json);
+    } catch (error) {
+      console.error("[scene] Failed to save on close:", error);
+    }
+    event.returnValue = null; // unblocks the renderer
+  });
 
   ipcMain.handle("editor:detect", () => detectEditors());
   ipcMain.handle("editor:start", (_event, type: EditorType) => startEditor(type));
@@ -85,7 +97,7 @@ export function registerIpcHandlers(): void {
     return { success: true };
   });
 
-  ipcMain.handle("storage:import", async () => {
+  ipcMain.handle("storage:import", async (event) => {
     const result = await dialog.showOpenDialog({
       title: "Import app data",
       filters: [{ name: "pad.local backup", extensions: ["json"] }],
@@ -93,6 +105,12 @@ export function registerIpcHandlers(): void {
     });
     if (result.canceled || !result.filePaths[0]) return { success: false };
     const filesImported = importData(result.filePaths[0]);
+    // Apply the imported data now: anything still in memory would overwrite it.
+    suspendSceneSaving();
+    loadWorkspaces();
+    resetEditorUrls();
+    resetTerminalCwds();
+    event.sender.reload();
     return { success: true, filesImported };
   });
 

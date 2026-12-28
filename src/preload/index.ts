@@ -14,8 +14,13 @@ const api = {
   switchWorkspace: (id: string): Promise<WorkspacesState> =>
     ipcRenderer.invoke("workspace:switch", id),
 
-  saveScene: (json: string): Promise<void> => ipcRenderer.invoke("scene:save", json),
-  loadScene: (): Promise<string | null> => ipcRenderer.invoke("scene:load"),
+  saveScene: (workspaceId: string, json: string): Promise<void> =>
+    ipcRenderer.invoke("scene:save", workspaceId, json),
+  saveSceneSync: (workspaceId: string, json: string): void => {
+    ipcRenderer.sendSync("scene:saveSync", workspaceId, json);
+  },
+  loadScene: (workspaceId: string): Promise<string | null> =>
+    ipcRenderer.invoke("scene:load", workspaceId),
 
   detectEditors: (): Promise<EditorInfo[]> => ipcRenderer.invoke("editor:detect"),
   startEditor: (type: EditorType): Promise<void> => ipcRenderer.invoke("editor:start", type),

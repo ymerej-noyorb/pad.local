@@ -41,7 +41,6 @@ const TEXT = {
   deleteCancelLabel: "Cancel",
   deleteConfirmLabel: "Delete permanently",
   criticalWarning: "Deleting this file will reset its data on next launch.",
-  importSuccess: "Data imported — restart the app to apply changes.",
   importError: "Import failed: file may be invalid or corrupted."
 } as const;
 
@@ -101,7 +100,7 @@ export default function StoragePanel({
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [fileContent, setFileContent] = useState<Record<string, string>>({});
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
-  const [importNotice, setImportNotice] = useState<"success" | "error" | null>(null);
+  const [importFailed, setImportFailed] = useState(false);
 
   useEffect(() => {
     const ref = positionRef ?? anchorRef;
@@ -153,12 +152,10 @@ export default function StoragePanel({
 
   async function handleImport(): Promise<void> {
     try {
-      const result = await window.api.importData();
-      if (!result.success) return;
-      setImportNotice("success");
-      loadFiles();
+      setImportFailed(false);
+      await window.api.importData(); // reloads the window on success
     } catch {
-      setImportNotice("error");
+      setImportFailed(true);
     }
   }
 
@@ -211,7 +208,7 @@ export default function StoragePanel({
         }}
       />
 
-      {importNotice && (
+      {importFailed && (
         <div
           style={{
             margin: `0 0 ${PADDING}px`,
@@ -219,15 +216,11 @@ export default function StoragePanel({
             borderRadius: ROW_BORDER_RADIUS,
             fontSize: "0.75rem",
             fontFamily: "var(--ui-font)",
-            background:
-              importNotice === "success" ? "rgba(166,227,161,0.12)" : "rgba(243,139,168,0.12)",
-            color:
-              importNotice === "success"
-                ? "var(--color-success, #a6e3a1)"
-                : "var(--color-danger, #f38ba8)"
+            background: "rgba(243,139,168,0.12)",
+            color: "var(--color-danger, #f38ba8)"
           }}
         >
-          {importNotice === "success" ? TEXT.importSuccess : TEXT.importError}
+          {TEXT.importError}
         </div>
       )}
 

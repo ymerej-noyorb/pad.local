@@ -11,8 +11,9 @@ declare global {
       deleteWorkspace: (id: string) => Promise<WorkspacesState>;
       switchWorkspace: (id: string) => Promise<WorkspacesState>;
 
-      saveScene: (json: string) => Promise<void>;
-      loadScene: () => Promise<string | null>;
+      saveScene: (workspaceId: string, json: string) => Promise<void>;
+      saveSceneSync: (workspaceId: string, json: string) => void;
+      loadScene: (workspaceId: string) => Promise<string | null>;
 
       detectEditors: () => Promise<EditorInfo[]>;
       startEditor: (type: EditorType) => Promise<void>;

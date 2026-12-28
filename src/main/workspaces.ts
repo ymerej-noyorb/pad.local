@@ -1,13 +1,22 @@
 import { app } from "electron";
 import { join } from "path";
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync } from "fs";
-import { writeFile } from "fs/promises";
+import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync } from "fs";
+import { removeFile, writeFileAtomicSync } from "./atomicWrite";
 import type { Workspace, WorkspacesState } from "../shared/types";
 
+const TEXT = {
+  defaultName: "Default",
+  recoveredName: "Recovered workspace"
+} as const;
+
 const DEFAULT_WORKSPACE_ID = "default";
+const WORKSPACE_ID_PATTERN =
+  /^(default|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const SCENE_FILE_PREFIX = "scene-";
+const SCENE_FILE_SUFFIX = ".json";
 
 const DEFAULT_STATE: WorkspacesState = {
-  workspaces: [{ id: DEFAULT_WORKSPACE_ID, name: "Default" }],
+  workspaces: [{ id: DEFAULT_WORKSPACE_ID, name: TEXT.defaultName }],
   activeId: DEFAULT_WORKSPACE_ID
 };
 
@@ -17,21 +26,50 @@ function workspacesFilePath(): string {
 
 let state: WorkspacesState = structuredClone(DEFAULT_STATE);
 
-function persistWorkspaces(): Promise<void> {
-  return writeFile(workspacesFilePath(), JSON.stringify(state, null, 2), "utf-8");
+function persistWorkspaces(): void {
+  writeFileAtomicSync(workspacesFilePath(), JSON.stringify(state, null, 2));
+}
+
+export function workspaceIdFromSceneFile(name: string): string | null {
+  if (!name.startsWith(SCENE_FILE_PREFIX) || !name.endsWith(SCENE_FILE_SUFFIX)) return null;
+  const id = name.slice(SCENE_FILE_PREFIX.length, -SCENE_FILE_SUFFIX.length);
+  return WORKSPACE_ID_PATTERN.test(id) ? id : null;
+}
+
+function isValidWorkspace(value: unknown): value is Workspace {
+  const workspace = value as Partial<Workspace> | null;
+  return (
+    typeof workspace?.id === "string" &&
+    WORKSPACE_ID_PATTERN.test(workspace.id) &&
+    typeof workspace.name === "string"
+  );
+}
+
+function parseWorkspacesState(json: string): WorkspacesState | null {
+  let parsed: { workspaces?: unknown; activeId?: unknown } | null;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed?.workspaces)) return null;
+  const workspaces = parsed.workspaces.filter(isValidWorkspace);
+  if (workspaces.length === 0) return null;
+  const active = workspaces.find((workspace) => workspace.id === parsed.activeId);
+  return { workspaces, activeId: (active ?? workspaces[0]).id };
 }
 
 export function loadWorkspaces(): void {
   const filePath = workspacesFilePath();
-  if (existsSync(filePath)) {
-    try {
-      state = JSON.parse(readFileSync(filePath, "utf-8")) as WorkspacesState;
-    } catch {
-      state = structuredClone(DEFAULT_STATE);
-    }
-  } else {
-    state = structuredClone(DEFAULT_STATE);
+  const previousNames = new Map(state.workspaces.map(({ id, name }) => [id, name]));
+  const savedState = existsSync(filePath)
+    ? parseWorkspacesState(readFileSync(filePath, "utf-8"))
+    : null;
+
+  if (!savedState && existsSync(filePath)) {
+    copyFileSync(filePath, `${filePath}.corrupt-${Date.now()}`);
   }
+  state = savedState ?? structuredClone(DEFAULT_STATE);
 
   const userDataPath = app.getPath("userData");
 
@@ -42,14 +80,20 @@ export function loadWorkspaces(): void {
     renameSync(oldScenePath, newScenePath);
   }
 
-  // Cleanup: remove scene files for workspaces that no longer exist
-  const knownIds = new Set(state.workspaces.map((workspace) => workspace.id));
-  readdirSync(userDataPath)
-    .filter((name) => name.startsWith("scene-") && name.endsWith(".json"))
-    .forEach((name) => {
-      const id = name.slice("scene-".length, -".json".length);
-      if (!knownIds.has(id)) rmSync(join(userDataPath, name));
-    });
+  // A canvas missing from the list means the list was lost, damaged or replaced by an import.
+  // Add it back rather than deleting the user's work.
+  const recovered = readdirSync(userDataPath)
+    .map(workspaceIdFromSceneFile)
+    .filter((id): id is string => id !== null && !isKnownWorkspace(id))
+    .map((id) => ({ id, name: previousNames.get(id) ?? TEXT.recoveredName }));
+  if (recovered.length > 0) {
+    state.workspaces.push(...recovered);
+    persistWorkspaces();
+  }
+}
+
+export function isKnownWorkspace(id: string): boolean {
+  return state.workspaces.some((workspace) => workspace.id === id);
 }
 
 export function getActiveWorkspaceId(): string {
@@ -60,40 +104,39 @@ export function getWorkspacesState(): WorkspacesState {
   return state;
 }
 
-export async function createWorkspace(name: string): Promise<WorkspacesState> {
+export function createWorkspace(name: string): WorkspacesState {
   const id = crypto.randomUUID();
   state.workspaces.push({ id, name });
   state.activeId = id;
-  await persistWorkspaces();
+  persistWorkspaces();
   return state;
 }
 
-export async function renameWorkspace(id: string, name: string): Promise<WorkspacesState> {
+export function renameWorkspace(id: string, name: string): WorkspacesState {
   const workspace = state.workspaces.find((workspace: Workspace) => workspace.id === id);
   if (workspace) {
     workspace.name = name;
-    await persistWorkspaces();
+    persistWorkspaces();
   }
   return state;
 }
 
-export async function deleteWorkspace(id: string): Promise<WorkspacesState> {
+export function deleteWorkspace(id: string): WorkspacesState {
   if (state.workspaces.length <= 1) return state;
   const isActive = id === state.activeId;
   state.workspaces = state.workspaces.filter((workspace: Workspace) => workspace.id !== id);
   if (isActive) {
     state.activeId = state.workspaces[0].id;
   }
-  await persistWorkspaces();
-  const scenePath = join(app.getPath("userData"), `scene-${id}.json`);
-  if (existsSync(scenePath)) rmSync(scenePath);
+  persistWorkspaces();
+  removeFile(join(app.getPath("userData"), `${SCENE_FILE_PREFIX}${id}${SCENE_FILE_SUFFIX}`));
   return state;
 }
 
-export async function switchWorkspace(id: string): Promise<WorkspacesState> {
+export function switchWorkspace(id: string): WorkspacesState {
   const exists = state.workspaces.find((workspace: Workspace) => workspace.id === id);
   if (!exists || id === state.activeId) return state;
   state.activeId = id;
-  await persistWorkspaces();
+  persistWorkspaces();
   return state;
 }

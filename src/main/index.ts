@@ -9,8 +9,8 @@ import { killAllTerminals } from "./terminal";
 import { loadWorkspaces } from "./workspaces";
 
 // Detect portable mode: a .portable marker is placed next to the exe by the afterPack hook.
-// Program Files installs (NSIS) also get the marker since afterPack runs for all targets,
-// so we exclude them explicitly to avoid false positives.
+// The installer removes it (see build/installer.nsh). Program Files is excluded too because
+// a portable copy extracted there could not write next to its exe.
 function getPortableDataDir(): string | null {
   if (!app.isPackaged) return null;
   const exeDir = dirname(process.execPath);
@@ -30,21 +30,36 @@ if (portableDataDir) {
   app.commandLine.appendSwitch("user-data-dir", portableDataDir);
 }
 
-app.whenReady().then(() => {
-  electronApp.setAppUserModelId("com.electron");
+function focusMainWindow(): void {
+  const mainWindow = BrowserWindow.getAllWindows()[0];
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+}
 
-  app.on("browser-window-created", (_event, browserWindow) => {
-    optimizer.watchWindowShortcuts(browserWindow);
+// Two instances sharing the same data folder would overwrite each other's files.
+if (app.requestSingleInstanceLock()) {
+  app.on("second-instance", focusMainWindow);
+
+  app.whenReady().then(() => {
+    electronApp.setAppUserModelId("com.electron");
+
+    app.on("browser-window-created", (_event, browserWindow) => {
+      optimizer.watchWindowShortcuts(browserWindow);
+    });
+
+    loadWorkspaces();
+    registerIpcHandlers();
+    createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
   });
-
-  loadWorkspaces();
-  registerIpcHandlers();
-  createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
-});
+} else {
+  console.warn("pad.local is already running with this data folder: focusing its window instead.");
+  app.quit();
+}
 
 app.on("before-quit", () => {
   stopAllEditors();
