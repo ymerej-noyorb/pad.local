@@ -137,6 +137,7 @@ export default function ProjectPanel({
         aria-label={TEXT.devCommand}
         placeholder={TEXT.devCommandPlaceholder}
         value={command}
+        title={command}
         spellCheck={false}
         onChange={(event) => {
           setCommand(event.target.value);
