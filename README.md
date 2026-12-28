@@ -13,7 +13,7 @@
 
 </div>
 
-![A project opens in pad.local, a search box is sketched next to the page, then a coding agent adds it to the code and the page updates](docs/demo.gif)
+![A project opens in pad.local, a search box is sketched next to the page, then a coding agent adds it to the code and the page updates](docs/demo.webp)
 
 pad.local is a desktop app that puts your editor, coding agent, terminal and browser on an infinite [Excalidraw](https://github.com/excalidraw/excalidraw) canvas. Choose a folder and the whole project opens, with room to plan, draw and take notes around it. It runs on your machine: no account, no cloud, no database.
 
