@@ -70,7 +70,8 @@ export function createWindow(): void {
   protectPanelPermissions(mainWindow);
   handlePanelPopups(mainWindow);
 
-  mainWindow.on("ready-to-show", () => {
+  // Fires again each time a panel loads: only the first one may change the window size.
+  mainWindow.once("ready-to-show", () => {
     mainWindow.maximize();
     mainWindow.show();
   });
