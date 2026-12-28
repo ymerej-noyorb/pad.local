@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { IconWorld, IconBug, IconRefresh, IconDevices, IconHandFinger } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconWorld,
+  IconBug,
+  IconRefresh,
+  IconDevices,
+  IconHandFinger
+} from "@tabler/icons-react";
 import DeviceDropdown from "./DeviceDropdown";
 import { colorsByTheme } from "../../theme";
 import { isLocalUrl, moveToServer, normalizeUrl } from "../../lib/normalizeUrl";
@@ -19,10 +27,21 @@ const INPUT_FONT_SIZE = 13;
 const DIMENSION_INPUT_WIDTH = 56;
 const BORDER_RADIUS = 4;
 const TABLER_STROKE = 1.5;
+const DISABLED_OPACITY = 0.4;
+const FAILURE_Z_INDEX = 9999; // above the loading overlay
+const RETRY_DELAY_MS = 2000;
+// Chromium error codes: https://source.chromium.org/chromium/chromium/src/+/main:net/base/net_error_list.h
+const ERROR_ABORTED = -3; // stopped by another navigation or a download
+const ERROR_CONNECTION_REFUSED = -102;
 
 const TEXT = {
   addressPlaceholder: "Enter URL (e.g. http://localhost:3000)",
+  back: "Back",
+  forward: "Forward",
   refresh: "Refresh",
+  loadFailed: (url: string) => `Could not open ${url}`,
+  serverStopped: "No server answers there yet. The page will open as soon as one does.",
+  retry: "Try again",
   touchOn: "Touch simulation: on",
   touchOff: "Touch simulation: off",
   waitingForServer: "Waiting for the server…",
@@ -30,6 +49,13 @@ const TEXT = {
   devtools: "DevTools",
   dimensionSeparator: "×"
 } as const;
+
+interface LoadFailure {
+  url: string;
+  reason: string;
+  // A local server that is stopped or still starting.
+  isServerStopped: boolean;
+}
 
 interface BrowserPanelProps {
   url: string;
@@ -69,6 +95,11 @@ export default function BrowserPanel({
   const [src, setSrc] = useState(waitsForServer ? "" : savedUrl);
   const [addressInput, setAddressInput] = useState(savedUrl);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [failure, setFailure] = useState<LoadFailure | null>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(false);
+  const [backHovered, setBackHovered] = useState(false);
+  const [forwardHovered, setForwardHovered] = useState(false);
   const [devtoolsHovered, setDevtoolsHovered] = useState(false);
   const [refreshHovered, setRefreshHovered] = useState(false);
   const [touchCapable, setTouchCapable] = useState(initialTouchCapable);
@@ -109,15 +140,40 @@ export default function BrowserPanel({
       webview.executeJavaScript(FULLSCREEN_INJECT_SCRIPT).catch(() => undefined);
     };
 
+    let failedUrl: string | null = null;
+
+    const updateHistoryButtons = (): void => {
+      setCanGoBack(webview.canGoBack());
+      setCanGoForward(webview.canGoForward());
+    };
+
     const handleDidNavigate = (event: Electron.DidNavigateEvent): void => {
+      failedUrl = null;
+      setFailure(null);
+      updateHistoryButtons();
       setAddressInput(event.url);
       onUrlChangeRef.current(event.url);
     };
 
     const handleDidNavigateInPage = (event: Electron.DidNavigateInPageEvent): void => {
       if (!event.isMainFrame) return;
+      updateHistoryButtons();
       setAddressInput(event.url);
       onUrlChangeRef.current(event.url);
+    };
+
+    const handleDidFailLoad = (event: Electron.DidFailLoadEvent): void => {
+      if (!event.isMainFrame || event.errorCode === ERROR_ABORTED) return;
+      updateHistoryButtons();
+      // Only the first time: the user may be typing another address between two attempts.
+      if (event.validatedURL !== failedUrl) setAddressInput(event.validatedURL);
+      failedUrl = event.validatedURL;
+      setFailure({
+        url: event.validatedURL,
+        reason: event.errorDescription,
+        isServerStopped:
+          event.errorCode === ERROR_CONNECTION_REFUSED && isLocalUrl(event.validatedURL)
+      });
     };
 
     const detachFullscreen = registerFullscreenListeners(webview, setIsFullscreen);
@@ -125,10 +181,12 @@ export default function BrowserPanel({
     webview.addEventListener("dom-ready", handleDomReady);
     webview.addEventListener("did-navigate", handleDidNavigate);
     webview.addEventListener("did-navigate-in-page", handleDidNavigateInPage);
+    webview.addEventListener("did-fail-load", handleDidFailLoad);
     return () => {
       webview.removeEventListener("dom-ready", handleDomReady);
       webview.removeEventListener("did-navigate", handleDidNavigate);
       webview.removeEventListener("did-navigate-in-page", handleDidNavigateInPage);
+      webview.removeEventListener("did-fail-load", handleDidFailLoad);
       detachFullscreen();
     };
   }, [src]);
@@ -148,9 +206,21 @@ export default function BrowserPanel({
     return unsubscribe;
   }, [waitsForServer, serverTerminalId, savedUrl]);
 
+  // Each failed attempt gives a new failure, which schedules the next one.
+  useEffect(() => {
+    if (!failure?.isServerStopped) return;
+    const timer = setTimeout(() => webviewRef.current?.reload(), RETRY_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [failure]);
+
   function handleNavigate(): void {
     const normalized = normalizeUrl(addressInput);
     if (!normalized) return;
+    setFailure(null);
+    if (normalized === src) {
+      // The page may have changed since: setting the same source again would do nothing.
+      webviewRef.current?.loadURL(normalized).catch(() => undefined); // see handleDidFailLoad
+    }
     setSrc(normalized);
     setAddressInput(normalized);
     onUrlChange(normalized);
@@ -270,15 +340,16 @@ export default function BrowserPanel({
     flexShrink: 0
   };
 
-  const iconButtonStyle = (hovered: boolean): React.CSSProperties => ({
+  const iconButtonStyle = (hovered: boolean, disabled = false): React.CSSProperties => ({
     height: 26,
     width: 26,
     padding: 0,
-    background: hovered ? themeColors.surface1 : "transparent",
+    background: hovered && !disabled ? themeColors.surface1 : "transparent",
     border: `1px solid ${themeColors.surface1}`,
     borderRadius: BORDER_RADIUS,
     color: themeColors.text,
-    cursor: "pointer",
+    cursor: disabled ? "default" : "pointer",
+    opacity: disabled ? DISABLED_OPACITY : 1,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -361,7 +432,26 @@ export default function BrowserPanel({
   return (
     <div ref={containerRef} style={containerStyle}>
       <div style={topBarStyle}>
-        <IconWorld size={ICON_SIZE} stroke={TABLER_STROKE} color={themeColors.overlay0} />
+        <button
+          style={iconButtonStyle(backHovered, !canGoBack)}
+          disabled={!canGoBack}
+          onClick={() => webviewRef.current?.goBack()}
+          onMouseEnter={() => setBackHovered(true)}
+          onMouseLeave={() => setBackHovered(false)}
+          title={TEXT.back}
+        >
+          <IconArrowLeft size={ICON_SIZE} stroke={TABLER_STROKE} />
+        </button>
+        <button
+          style={iconButtonStyle(forwardHovered, !canGoForward)}
+          disabled={!canGoForward}
+          onClick={() => webviewRef.current?.goForward()}
+          onMouseEnter={() => setForwardHovered(true)}
+          onMouseLeave={() => setForwardHovered(false)}
+          title={TEXT.forward}
+        >
+          <IconArrowRight size={ICON_SIZE} stroke={TABLER_STROKE} />
+        </button>
         <button
           style={iconButtonStyle(refreshHovered)}
           onClick={() => webviewRef.current?.reload()}
@@ -435,7 +525,8 @@ export default function BrowserPanel({
           title={TEXT.devtools}
         >
           <IconBug size={DEVTOOLS_ICON_SIZE} stroke={TABLER_STROKE} />
-          {TEXT.devtools}
+          {/* Phone-sized panels need the room for the address. */}
+          {!touchCapable && TEXT.devtools}
         </button>
       </div>
       <div style={webviewContainerStyle}>
@@ -455,6 +546,35 @@ export default function BrowserPanel({
             background={themeColors.base}
             loaded={loaded}
           />
+        )}
+        {failure && (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: FAILURE_Z_INDEX,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.75rem",
+              padding: "1rem",
+              background: themeColors.base,
+              color: themeColors.text,
+              fontSize: INPUT_FONT_SIZE,
+              textAlign: "center",
+              overflowWrap: "anywhere"
+            }}
+          >
+            <strong>{TEXT.loadFailed(failure.url)}</strong>
+            <span>{failure.isServerStopped ? TEXT.serverStopped : failure.reason}</span>
+            <button
+              style={{ ...devtoolsButtonStyle, background: themeColors.surface1 }}
+              onClick={() => webviewRef.current?.reload()}
+            >
+              {TEXT.retry}
+            </button>
+          </div>
         )}
         {!src && waitsForServer && (
           <div
