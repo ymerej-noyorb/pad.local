@@ -52,6 +52,7 @@ declare global {
       onTerminalData: (callback: (id: string, output: TerminalOutput) => void) => () => void;
 
       versions: { electron: string; node: string; chrome: string };
+      findNewerVersion: () => Promise<string | null>;
       openExternal: (url: string) => void;
 
       getStoragePath: () => Promise<string>;

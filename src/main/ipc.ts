@@ -1,5 +1,6 @@
 import { ipcMain, webContents, screen, BrowserWindow, dialog } from "electron";
 import { loadScene, saveScene, saveSceneSync, suspendSceneSaving } from "./scene";
+import { findNewerVersion } from "./updates";
 import { startEditor, getEditorReady, getEditorError, getEditorPort } from "./editor";
 import { loadEditorUrl, resetEditorUrls, saveEditorUrl } from "./editor/state";
 import { detectEditors } from "./editor/detect";
@@ -56,6 +57,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle("editor:url:save", (_event, type: EditorType, url: string) =>
     saveEditorUrl(type, url)
   );
+
+  ipcMain.handle("update:check", () => findNewerVersion());
 
   ipcMain.handle("shell:detect", () => detectShells());
 

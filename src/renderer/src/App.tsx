@@ -10,6 +10,7 @@ import BrowserPanel from "./components/Browser/BrowserPanel";
 import Icon from "./components/Icon";
 import LoadingOverlay from "./components/LoadingOverlay";
 import Toolbar from "./components/Toolbar/Toolbar";
+import UpdateNotice from "./components/Update/UpdateNotice";
 import { useScene } from "./hooks/useScene";
 import { createScrollLock } from "./lib/lockEmbeddables";
 import { colors } from "./theme";
@@ -19,6 +20,7 @@ const EMBEDDABLE_TYPE_EDITOR = "editor";
 const EMBEDDABLE_TYPE_TERMINAL = "terminal";
 const EMBEDDABLE_TYPE_AI = "ai";
 const EMBEDDABLE_TYPE_BROWSER = "browser";
+const DISMISSED_VERSION_STORAGE_KEY = "pad.local:dismissedVersion";
 
 const CANVAS_ACTIONS = {
   changeViewBackgroundColor: false,
@@ -35,6 +37,7 @@ export default function App(): React.JSX.Element {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
   const [isSwitching, setIsSwitching] = useState(false);
+  const [newerVersion, setNewerVersion] = useState<string | null>(null);
 
   const { initialData, ready, handleChange, forceSave } = useScene(activeWorkspaceId);
   const handleScrollChange = useMemo(() => createScrollLock(setScrollLocked), []);
@@ -46,7 +49,15 @@ export default function App(): React.JSX.Element {
       setWorkspaces(state.workspaces);
       setActiveWorkspaceId(state.activeId);
     });
+    window.api.findNewerVersion().then((version) => {
+      if (version !== localStorage.getItem(DISMISSED_VERSION_STORAGE_KEY)) setNewerVersion(version);
+    });
   }, []);
+
+  function handleDismissUpdate(): void {
+    if (newerVersion) localStorage.setItem(DISMISSED_VERSION_STORAGE_KEY, newerVersion);
+    setNewerVersion(null);
+  }
 
   async function handleSwitchWorkspace(id: string): Promise<void> {
     setIsSwitching(true);
@@ -185,11 +196,18 @@ export default function App(): React.JSX.Element {
                   left: 0,
                   right: 0,
                   display: "flex",
-                  justifyContent: "center",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "0.5rem",
                   pointerEvents: "none",
                   zIndex: 10
                 }}
               >
+                {newerVersion && (
+                  <div style={{ pointerEvents: "auto" }}>
+                    <UpdateNotice version={newerVersion} onDismiss={handleDismissUpdate} />
+                  </div>
+                )}
                 <div style={{ pointerEvents: "auto" }}>
                   <Toolbar
                     excalidrawAPI={activeExcalidrawAPI}
