@@ -151,10 +151,10 @@ export default function BrowserPanel({
   function handleNavigate(): void {
     const normalized = normalizeUrl(addressInput);
     if (!normalized) return;
-    if (waitsForServer && !src && isLocalUrl(normalized)) onLeaveServer();
     setSrc(normalized);
     setAddressInput(normalized);
     onUrlChange(normalized);
+    if (waitsForServer && !src && isLocalUrl(normalized)) onLeaveServer();
   }
 
   function handleAddressKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
