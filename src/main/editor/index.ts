@@ -4,12 +4,15 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 import http from "http";
+import { connect } from "net";
 import { BrowserWindow } from "electron";
-import { EDITOR_PORTS } from "../constants";
+import { EDITOR_FALLBACK_PORTS, EDITOR_PORTS } from "../constants";
 import { getEditorBinary } from "./detect";
 import type { EditorType } from "../../shared/types";
 
 const POLL_INTERVAL_MS = 500;
+const PORT_CHECK_TIMEOUT_MS = 300;
+const LOOPBACK_HOSTS = ["127.0.0.1", "::1"];
 
 interface EditorSession {
   process: ChildProcess;
@@ -20,6 +23,8 @@ interface EditorSession {
 
 const sessions = new Map<EditorType, EditorSession>();
 const erroredTypes = new Set<EditorType>();
+// Editors start one at a time so that two of them never pick the same port.
+let launchQueue: Promise<void> = Promise.resolve();
 
 function findDesktopSettingsPath(type: EditorType): string | null {
   const appNames: Record<EditorType, string> = {
@@ -84,42 +89,37 @@ function buildServeWebArgs(type: EditorType, port: number): string[] {
   return args;
 }
 
-function killPortIfInUse(port: number): void {
-  if (process.platform === "win32") {
-    let output: string;
-    try {
-      // netstat output is piped into findstr; findstr exits with code 1 (no match) if port is free.
-      output = execSync(`netstat -ano | findstr :${port}`, { encoding: "utf8" });
-    } catch {
-      return;
-    }
-    const pids = new Set(
-      output
-        .split("\n")
-        .map((line) => line.trim().split(/\s+/).pop())
-        .filter((pid): pid is string => !!pid && /^\d+$/.test(pid))
-    );
-    pids.forEach((pid) => {
-      try {
-        execSync(`taskkill /PID ${pid} /F`, { stdio: "ignore" });
-      } catch {
-        // Process already gone.
-      }
-    });
-  } else {
-    try {
-      execSync(`lsof -ti:${port} | xargs kill -9`, { stdio: "ignore" });
-    } catch {
-      // No process on the port.
-    }
+// Connecting detects any listener, whatever address it is bound to. Windows is slow to report
+// a closed port, hence the timeout: a local listener answers almost instantly.
+function isListening(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port });
+    const finish = (listening: boolean): void => {
+      socket.destroy();
+      resolve(listening);
+    };
+    socket.setTimeout(PORT_CHECK_TIMEOUT_MS, () => finish(false));
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+  });
+}
+
+async function findFreePort(type: EditorType): Promise<number | null> {
+  const usedPorts = new Set([...sessions.values()].map((session) => session.port));
+  for (const port of [EDITOR_PORTS[type], ...EDITOR_FALLBACK_PORTS]) {
+    if (usedPorts.has(port)) continue;
+    const listening = await Promise.all(LOOPBACK_HOSTS.map((host) => isListening(host, port)));
+    if (!listening.includes(true)) return port;
   }
+  return null;
 }
 
 function spawnProcess(binary: string, args: string[]): ChildProcess {
   if (process.platform === "win32") {
     return spawn("cmd.exe", ["/c", binary, ...args], { stdio: "ignore" });
   }
-  return spawn(binary, args, { stdio: "ignore" });
+  // Own process group, so that stopEditor can also stop the server started by the CLI script.
+  return spawn(binary, args, { stdio: "ignore", detached: true });
 }
 
 function stopPoll(session: EditorSession): void {
@@ -142,19 +142,29 @@ function broadcastError(type: EditorType): void {
   });
 }
 
-export function startEditor(type: EditorType): void {
+// Resolves once the port is known, not when the editor is ready.
+export function startEditor(type: EditorType): Promise<void> {
+  launchQueue = launchQueue.catch(() => undefined).then(() => launchEditor(type));
+  return launchQueue;
+}
+
+async function launchEditor(type: EditorType): Promise<void> {
   if (sessions.has(type)) return;
 
   syncDesktopSettings(type);
-
-  const port = EDITOR_PORTS[type];
-  killPortIfInUse(port);
 
   const binary = getEditorBinary(type);
   if (!binary) {
     BrowserWindow.getAllWindows().forEach((window) => {
       window.webContents.send("editor:error", type);
     });
+    return;
+  }
+
+  const port = await findFreePort(type);
+  if (port === null) {
+    console.error(`[editor:${type}] No free port to start serve-web`);
+    broadcastError(type);
     return;
   }
 
@@ -165,13 +175,15 @@ export function startEditor(type: EditorType): void {
   sessions.set(type, session);
 
   editorProcess.on("error", (error) => {
+    stopPoll(session);
     console.error(`[editor:${type}] Failed to start serve-web:`, error.message);
     sessions.delete(type);
     broadcastError(type);
   });
 
   editorProcess.on("exit", () => {
-    sessions.delete(type);
+    stopPoll(session);
+    if (sessions.get(type) === session) sessions.delete(type);
   });
 
   session.pollTimer = setInterval(() => {
@@ -199,21 +211,24 @@ export function getEditorError(type: EditorType): boolean {
 }
 
 export function getEditorPort(type: EditorType): number {
-  return EDITOR_PORTS[type];
+  return sessions.get(type)?.port ?? EDITOR_PORTS[type];
 }
 
 export function stopEditor(type: EditorType): void {
   const session = sessions.get(type);
   if (!session) return;
   stopPoll(session);
-  if (process.platform === "win32" && session.process.pid) {
+  const { pid } = session.process;
+  if (pid) {
     try {
-      execSync(`taskkill /T /F /PID ${session.process.pid}`, { stdio: "ignore" });
+      if (process.platform === "win32") {
+        execSync(`taskkill /T /F /PID ${pid}`, { stdio: "ignore" });
+      } else {
+        process.kill(-pid); // negative: the whole process group
+      }
     } catch {
       // Process already gone.
     }
-  } else {
-    session.process.kill();
   }
   sessions.delete(type);
 }

@@ -18,6 +18,7 @@ const LOADING_FONT_FAMILY = "monospace";
 const LOADING_FONT_SIZE = 14;
 const LOADING_ICON_SIZE = 48;
 const TABLER_STROKE = 1.5;
+const EDITOR_ORIGIN_REGEX = /^http:\/\/localhost:\d+/;
 
 const TEXT = {
   labels: {
@@ -64,8 +65,6 @@ export default function Editor({
   const label = TEXT.labels[editorType];
 
   useEffect(() => {
-    window.api.startEditor(editorType);
-
     const unsubscribeError = window.api.onEditorError((type) => {
       if (type === editorType) setEditorError(true);
     });
@@ -82,11 +81,17 @@ export default function Editor({
       if (isReady) setServerReady(true);
     });
 
-    Promise.all([window.api.getEditorPort(editorType), window.api.loadEditorUrl(editorType)]).then(
-      ([port, savedUrl]) => {
-        setEditorUrl(savedUrl ?? `http://localhost:${port}`);
-      }
-    );
+    // The port is only known once the editor is started.
+    window.api
+      .startEditor(editorType)
+      .then(() =>
+        Promise.all([window.api.getEditorPort(editorType), window.api.loadEditorUrl(editorType)])
+      )
+      .then(([port, savedUrl]) => {
+        const baseUrl = `http://localhost:${port}`;
+        // The saved URL may come from a session that used another port.
+        setEditorUrl(savedUrl?.replace(EDITOR_ORIGIN_REGEX, baseUrl) ?? baseUrl);
+      });
 
     return () => {
       unsubscribeError();
