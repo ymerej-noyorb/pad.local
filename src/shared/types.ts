@@ -66,6 +66,13 @@ export interface DataFile {
   isCritical: boolean;
 }
 
+// Address printed by a development server.
+export interface ServerAddress {
+  url: string;
+  // Another project already used this port, so the address may show that project instead.
+  isPortShared: boolean;
+}
+
 export type EditorError = "notFound" | "startFailed";
 
 // Everything a terminal printed is numbered, so that a panel replaying the history can skip what

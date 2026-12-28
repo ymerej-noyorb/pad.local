@@ -5,6 +5,7 @@ import type {
   EditorError,
   EditorInfo,
   ProjectInfo,
+  ServerAddress,
   ShellInfo,
   TerminalOutput,
   WorkspacesState,
@@ -46,8 +47,8 @@ declare global {
       onOpenBrowserPanel: (callback: (url: string) => void) => () => void;
       getCursorPosition: () => Promise<{ x: number; y: number }>;
 
-      getServerUrl: (terminalId: string) => Promise<string | null>;
-      onServerUrl: (callback: (terminalId: string, url: string) => void) => () => void;
+      getServer: (terminalId: string) => Promise<ServerAddress | null>;
+      onServer: (callback: (terminalId: string, server: ServerAddress) => void) => () => void;
 
       terminalPreloadPath: string;
 

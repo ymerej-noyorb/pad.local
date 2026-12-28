@@ -25,6 +25,8 @@ pad.local suggests a command from the files at the root of the project. You can 
 | Rust           | `Cargo.toml` and `src/main.rs`            | `cargo run`                                                 |
 | Docker Compose | `compose.yaml` or `docker-compose.yml`    | `docker compose up`                                         |
 
+If another project is already running in pad.local, the new server gets a free port through the `PORT` variable. If a tool ignores it and uses the same port, the browser panel tells you instead of opening the wrong project.
+
 Importing a backup leaves out the commands you typed, because they run as soon as a workspace opens.
 
 ## What is saved
