@@ -7,7 +7,8 @@ import { forgetEditorUrls, loadEditorUrl, resetEditorUrls, saveEditorUrl } from 
 import { detectEditors } from "./editor/detect";
 import { detectShells, findDetectedShell, getCommandShell } from "./terminal/detect";
 import {
-  getServerUrl,
+  getServer,
+  spawnDevServer,
   spawnTerminal,
   writeTerminal,
   resizeTerminal,
@@ -143,15 +144,15 @@ export function registerIpcHandlers(): void {
   ipcMain.handle("devServer:spawn", (_event, id: string, cols: number, rows: number) => {
     const folder = getActiveWorkspaceFolder();
     const command = (folder && (getActiveDevCommand() ?? findDevCommand(folder))) || undefined;
-    return spawnTerminal(id, {
+    return spawnDevServer(id, {
       ...getCommandShell(),
       command,
-      detectServerUrl: true,
+      workspaceFolder: folder,
       cols,
       rows
     });
   });
-  ipcMain.handle("terminal:serverUrl?", (_event, id: string) => getServerUrl(id));
+  ipcMain.handle("terminal:server?", (_event, id: string) => getServer(id));
 
   ipcMain.handle("terminal:write", (_event, id: string, data: string) => writeTerminal(id, data));
   ipcMain.handle("terminal:resize", (_event, id: string, cols: number, rows: number) =>

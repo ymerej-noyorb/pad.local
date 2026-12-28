@@ -12,6 +12,7 @@ import DeviceDropdown from "./DeviceDropdown";
 import { colorsByTheme } from "../../theme";
 import { isLocalUrl, moveToServer, normalizeUrl } from "../../lib/normalizeUrl";
 import { ALLOW_POPUPS } from "../../lib/webviewPopups";
+import type { ServerAddress } from "../../../../shared/types";
 import { patchWebviewIframeHeight } from "../../lib/patchWebview";
 import {
   FULLSCREEN_INJECT_SCRIPT,
@@ -45,6 +46,8 @@ const TEXT = {
   touchOn: "Touch simulation: on",
   touchOff: "Touch simulation: off",
   waitingForServer: "Waiting for the server…",
+  portShared: (host: string) =>
+    `Another project already uses ${host}, so its page could open here. Stop that project's server, then press Enter in the address bar.`,
   responsive: "Responsive",
   devtools: "DevTools",
   dimensionSeparator: "×"
@@ -95,6 +98,7 @@ export default function BrowserPanel({
   const [src, setSrc] = useState(waitsForServer ? "" : savedUrl);
   const [addressInput, setAddressInput] = useState(savedUrl);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [sharedHost, setSharedHost] = useState<string | null>(null);
   const [failure, setFailure] = useState<LoadFailure | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
@@ -194,14 +198,20 @@ export default function BrowserPanel({
   useEffect(() => {
     if (!waitsForServer || !serverTerminalId) return;
     // The port can change from one start to the next.
-    const openServer = (serverUrl: string): void => {
-      setSrc((current) => current || moveToServer(savedUrl, serverUrl)); // unless the user went elsewhere
+    const openServer = ({ url, isPortShared }: ServerAddress): void => {
+      const pageUrl = moveToServer(savedUrl, url);
+      if (isPortShared) {
+        setSharedHost(new URL(url).host);
+        setAddressInput(pageUrl);
+        return;
+      }
+      setSrc((current) => current || pageUrl); // unless the user went elsewhere
     };
-    const unsubscribe = window.api.onServerUrl((terminalId, serverUrl) => {
-      if (terminalId === serverTerminalId) openServer(serverUrl);
+    const unsubscribe = window.api.onServer((terminalId, server) => {
+      if (terminalId === serverTerminalId) openServer(server);
     });
-    window.api.getServerUrl(serverTerminalId).then((serverUrl) => {
-      if (serverUrl) openServer(serverUrl);
+    window.api.getServer(serverTerminalId).then((server) => {
+      if (server) openServer(server);
     });
     return unsubscribe;
   }, [waitsForServer, serverTerminalId, savedUrl]);
@@ -583,11 +593,13 @@ export default function BrowserPanel({
               alignItems: "center",
               justifyContent: "center",
               height: "100%",
+              padding: "1rem",
               color: themeColors.text,
-              fontSize: INPUT_FONT_SIZE
+              fontSize: INPUT_FONT_SIZE,
+              textAlign: "center"
             }}
           >
-            {TEXT.waitingForServer}
+            {sharedHost ? TEXT.portShared(sharedHost) : TEXT.waitingForServer}
           </div>
         )}
         {devicesOpen && (

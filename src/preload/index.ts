@@ -7,6 +7,7 @@ import type {
   EditorError,
   EditorInfo,
   ProjectInfo,
+  ServerAddress,
   ShellInfo,
   TerminalOutput,
   WorkspacesState,
@@ -89,14 +90,17 @@ const api = {
   getCursorPosition: (): Promise<{ x: number; y: number }> =>
     ipcRenderer.invoke("cursor:getPosition"),
 
-  getServerUrl: (terminalId: string): Promise<string | null> =>
-    ipcRenderer.invoke("terminal:serverUrl?", terminalId),
-  onServerUrl: (callback: (terminalId: string, url: string) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, terminalId: string, url: string): void =>
-      callback(terminalId, url);
-    ipcRenderer.on("terminal:serverUrl", handler);
+  getServer: (terminalId: string): Promise<ServerAddress | null> =>
+    ipcRenderer.invoke("terminal:server?", terminalId),
+  onServer: (callback: (terminalId: string, server: ServerAddress) => void): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      terminalId: string,
+      server: ServerAddress
+    ): void => callback(terminalId, server);
+    ipcRenderer.on("terminal:server", handler);
     return () => {
-      ipcRenderer.removeListener("terminal:serverUrl", handler);
+      ipcRenderer.removeListener("terminal:server", handler);
     };
   },
 

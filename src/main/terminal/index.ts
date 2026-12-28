@@ -3,9 +3,10 @@ import type { IPty } from "node-pty";
 import { BrowserWindow } from "electron";
 import { existsSync } from "fs";
 import { getActiveWorkspaceFolder } from "../workspaces";
+import { findFreePort, isPortListening } from "../ports";
 import { createServerUrlDetector } from "./serverUrl";
 import { loadTerminalCwds, saveTerminalCwds } from "./state";
-import type { TerminalOutput } from "../../shared/types";
+import type { ServerAddress, TerminalOutput } from "../../shared/types";
 
 const DEFAULT_COLS = 80;
 const DEFAULT_ROWS = 24;
@@ -25,7 +26,7 @@ interface TerminalSession {
   pty: IPty;
   // Replayed when the panel is mounted again, for example after a workspace switch.
   history: TerminalOutput;
-  serverUrl: string | null;
+  server: ServerAddress | null;
 }
 
 const sessions = new Map<string, TerminalSession>();
@@ -82,11 +83,10 @@ function appendToHistory(history: TerminalOutput, data: string): void {
   }
 }
 
-function getStartFolder(id: string, hasCommand: boolean): string {
+function getStartFolder(id: string, hasCommand: boolean, workspaceFolder?: string): string {
   const lastFolder = getCwds()[id];
   // A command belongs to the project, wherever the user went afterwards in that terminal.
   if (lastFolder && !hasCommand) return lastFolder;
-  const workspaceFolder = getActiveWorkspaceFolder();
   if (workspaceFolder) {
     if (!existsSync(workspaceFolder)) throw new Error(TEXT.folderNotFound(workspaceFolder));
     return workspaceFolder;
@@ -101,6 +101,12 @@ interface TerminalOptions {
   command?: string;
   // Reports the address of the server that the command starts.
   detectServerUrl?: boolean;
+  // Defaults to the folder of the active workspace.
+  workspaceFolder?: string;
+  // Ports of the other projects that are running.
+  usedPorts?: number[];
+  // Suggested to the command with the PORT variable.
+  port?: number | null;
   cols: number;
   rows: number;
 }
@@ -108,12 +114,22 @@ interface TerminalOptions {
 // Returns what the terminal already printed if it is running.
 export function spawnTerminal(
   id: string,
-  { shell, shellArgs = [], command, detectServerUrl, cols, rows }: TerminalOptions
+  {
+    shell,
+    shellArgs = [],
+    command,
+    detectServerUrl,
+    workspaceFolder = getActiveWorkspaceFolder(),
+    usedPorts = [],
+    port,
+    cols,
+    rows
+  }: TerminalOptions
 ): TerminalOutput {
   const runningSession = sessions.get(id);
   if (runningSession) return runningSession.history;
 
-  const cwd = getStartFolder(id, command !== undefined);
+  const cwd = getStartFolder(id, command !== undefined, workspaceFolder);
 
   let pty: IPty;
   try {
@@ -122,7 +138,7 @@ export function spawnTerminal(
       cols: cols || DEFAULT_COLS,
       rows: rows || DEFAULT_ROWS,
       cwd,
-      env: process.env as Record<string, string>
+      env: { ...process.env, ...(port && { PORT: String(port) }) } as Record<string, string>
     });
   } catch (error) {
     console.error(
@@ -133,11 +149,12 @@ export function spawnTerminal(
   }
 
   const history: TerminalOutput = { data: "", end: 0 };
-  const session: TerminalSession = { pty, history, serverUrl: null };
+  const session: TerminalSession = { pty, history, server: null };
   const readServerUrl = createServerUrlDetector((url) => {
-    session.serverUrl = url;
+    const server = { url, isPortShared: usedPorts.includes(getPort(url)) };
+    session.server = server;
     BrowserWindow.getAllWindows().forEach((window) => {
-      window.webContents.send("terminal:serverUrl", id, url);
+      window.webContents.send("terminal:server", id, server);
     });
   });
 
@@ -159,8 +176,27 @@ export function spawnTerminal(
   return history;
 }
 
-export function getServerUrl(id: string): string | null {
-  return sessions.get(id)?.serverUrl ?? null;
+export function getServer(id: string): ServerAddress | null {
+  return sessions.get(id)?.server ?? null;
+}
+
+function getPort(url: string): number {
+  return Number(new URL(url).port);
+}
+
+// Servers keep running after a workspace switch. Two of them can listen on the same port, one on
+// IPv4 and the other on IPv6, and "localhost" then shows only one: a new server gets a free port.
+export async function spawnDevServer(
+  id: string,
+  options: Omit<TerminalOptions, "detectServerUrl" | "usedPorts" | "port">
+): Promise<TerminalOutput> {
+  const knownPorts = [...sessions]
+    .filter(([sessionId]) => sessionId !== id)
+    .flatMap(([, { server }]) => (server ? [getPort(server.url)] : []));
+  const areListening = await Promise.all(knownPorts.map(isPortListening));
+  const usedPorts = knownPorts.filter((_port, index) => areListening[index]);
+  const port = usedPorts.length > 0 ? await findFreePort(Math.max(...usedPorts) + 1) : null;
+  return spawnTerminal(id, { ...options, detectServerUrl: true, usedPorts, port });
 }
 
 export function writeTerminal(id: string, data: string): void {
