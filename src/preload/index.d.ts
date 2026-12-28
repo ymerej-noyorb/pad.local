@@ -1,5 +1,13 @@
 import { ElectronAPI } from "@electron-toolkit/preload";
-import type { EditorType, EditorInfo, ShellInfo, WorkspacesState, DataFile } from "../shared/types";
+import type {
+  EditorType,
+  EditorError,
+  EditorInfo,
+  ShellInfo,
+  TerminalOutput,
+  WorkspacesState,
+  DataFile
+} from "../shared/types";
 
 declare global {
   interface Window {
@@ -19,8 +27,8 @@ declare global {
       startEditor: (type: EditorType) => Promise<void>;
       checkEditorReady: (type: EditorType) => Promise<boolean>;
       onEditorReady: (callback: (type: EditorType) => void) => () => void;
-      checkEditorError: (type: EditorType) => Promise<boolean>;
-      onEditorError: (callback: (type: EditorType) => void) => () => void;
+      checkEditorError: (type: EditorType) => Promise<EditorError | null>;
+      onEditorError: (callback: (type: EditorType, error: EditorError) => void) => () => void;
       getEditorPort: (type: EditorType) => Promise<number>;
       loadEditorUrl: (type: EditorType) => Promise<string | null>;
       saveEditorUrl: (type: EditorType, url: string) => Promise<void>;
@@ -33,10 +41,15 @@ declare global {
 
       terminalPreloadPath: string;
 
-      terminalSpawn: (id: string, shell: string, cols: number, rows: number) => Promise<void>;
+      terminalSpawn: (
+        id: string,
+        shell: string,
+        cols: number,
+        rows: number
+      ) => Promise<TerminalOutput>;
       terminalWrite: (id: string, data: string) => Promise<void>;
       terminalResize: (id: string, cols: number, rows: number) => Promise<void>;
-      onTerminalData: (callback: (id: string, data: string) => void) => () => void;
+      onTerminalData: (callback: (id: string, output: TerminalOutput) => void) => () => void;
 
       versions: { electron: string; node: string; chrome: string };
       openExternal: (url: string) => void;

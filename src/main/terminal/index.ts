@@ -2,17 +2,25 @@ import { spawn } from "node-pty";
 import type { IPty } from "node-pty";
 import { BrowserWindow } from "electron";
 import { loadTerminalCwds, saveTerminalCwds } from "./state";
+import type { TerminalOutput } from "../../shared/types";
 
 const DEFAULT_COLS = 80;
 const DEFAULT_ROWS = 24;
 const CWD_SAVE_DEBOUNCE_MS = 1000;
+const HISTORY_MAX_CHARS = 200_000;
 
 // OSC 7 sequences emitted by zsh and fish on every directory change:
 // ESC ] 7 ; file://hostname/path BEL   or   ESC ] 7 ; file://hostname/path ESC \
 // eslint-disable-next-line no-control-regex
 const OSC7_REGEX = /\x1b\]7;([^\x07\x1b]+)(?:\x07|\x1b\\)/g;
 
-const sessions = new Map<string, IPty>();
+interface TerminalSession {
+  pty: IPty;
+  // Replayed when the panel is mounted again, for example after a workspace switch.
+  history: TerminalOutput;
+}
+
+const sessions = new Map<string, TerminalSession>();
 // Loaded on first use, not at module init: index.ts may still have to set the userData path.
 let cwdCache: Record<string, string> | null = null;
 let cwdSaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -55,8 +63,26 @@ function trackCwd(id: string, data: string): void {
   }
 }
 
-export function spawnTerminal(id: string, shell: string, cols: number, rows: number): void {
-  if (sessions.has(id)) return;
+function appendToHistory(history: TerminalOutput, data: string): void {
+  history.data += data;
+  history.end += data.length;
+  // Trimmed only once it has doubled, to avoid copying the whole text on every output.
+  if (history.data.length > 2 * HISTORY_MAX_CHARS) {
+    const recent = history.data.slice(-HISTORY_MAX_CHARS);
+    // Start on a new line rather than in the middle of an escape sequence.
+    history.data = recent.slice(recent.indexOf("\n") + 1);
+  }
+}
+
+// Returns what the terminal already printed if it is running.
+export function spawnTerminal(
+  id: string,
+  shell: string,
+  cols: number,
+  rows: number
+): TerminalOutput {
+  const runningSession = sessions.get(id);
+  if (runningSession) return runningSession.history;
 
   const cwd = getCwds()[id] ?? process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
 
@@ -77,10 +103,13 @@ export function spawnTerminal(id: string, shell: string, cols: number, rows: num
     throw error; // shown in the terminal panel
   }
 
+  const history: TerminalOutput = { data: "", end: 0 };
+
   pty.onData((data) => {
     trackCwd(id, data);
+    appendToHistory(history, data);
     BrowserWindow.getAllWindows().forEach((window) => {
-      window.webContents.send("terminal:data", { id, data });
+      window.webContents.send("terminal:data", { id, data, end: history.end });
     });
   });
 
@@ -88,18 +117,19 @@ export function spawnTerminal(id: string, shell: string, cols: number, rows: num
     sessions.delete(id);
   });
 
-  sessions.set(id, pty);
+  sessions.set(id, { pty, history });
+  return history;
 }
 
 export function writeTerminal(id: string, data: string): void {
-  sessions.get(id)?.write(data);
+  sessions.get(id)?.pty.write(data);
 }
 
 export function resizeTerminal(id: string, cols: number, rows: number): void {
-  sessions.get(id)?.resize(cols, rows);
+  sessions.get(id)?.pty.resize(cols, rows);
 }
 
 export function killAllTerminals(): void {
-  sessions.forEach((pty) => pty.kill());
+  sessions.forEach(({ pty }) => pty.kill());
   sessions.clear();
 }

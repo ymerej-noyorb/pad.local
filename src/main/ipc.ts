@@ -64,7 +64,7 @@ export function registerIpcHandlers(): void {
     (_event, id: string, shell: string, cols: number, rows: number) => {
       const detectedShell = findDetectedShell(shell);
       if (!detectedShell) throw new Error(`Shell not detected on this machine: ${shell}`);
-      spawnTerminal(id, detectedShell.path, cols, rows);
+      return spawnTerminal(id, detectedShell.path, cols, rows);
     }
   );
   ipcMain.handle("terminal:write", (_event, id: string, data: string) => writeTerminal(id, data));

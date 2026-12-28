@@ -9,6 +9,7 @@ const BORDER_RADIUS_ROW = 6;
 const PADDING = 6;
 const ROW_HEIGHT = "2.25rem";
 const FONT_SIZE = "0.9375rem";
+const CONFIRMATION_FONT_SIZE = "0.75rem";
 const ICON_SIZE = 14;
 const ACTION_ICON_SIZE = 13;
 const LARGE_ICON_SIZE = 16;
@@ -18,7 +19,8 @@ const TABLER_STROKE = 1.5;
 const TEXT = {
   newWorkspace: "New workspace",
   rename: "Rename",
-  delete: "Delete"
+  delete: "Delete",
+  cancelDelete: "Cancel"
 } as const;
 
 export default function WorkspacePanel({
@@ -49,6 +51,7 @@ export default function WorkspacePanel({
     null
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
 
@@ -139,7 +142,11 @@ export default function WorkspacePanel({
           onRenameChange={setEditName}
           onRenameCommit={commitRename}
           onRenameCancel={() => setEditingId(null)}
-          onDelete={(id) => {
+          isConfirmingDelete={confirmingDeleteId === workspace.id}
+          onDeleteRequest={setConfirmingDeleteId}
+          onDeleteCancel={() => setConfirmingDeleteId(null)}
+          onDeleteConfirm={(id) => {
+            setConfirmingDeleteId(null);
             onDelete(id);
             if (workspaces.length <= 2) onClose();
           }}
@@ -193,7 +200,10 @@ function WorkspaceRow({
   onRenameChange,
   onRenameCommit,
   onRenameCancel,
-  onDelete
+  isConfirmingDelete,
+  onDeleteRequest,
+  onDeleteCancel,
+  onDeleteConfirm
 }: {
   workspace: Workspace;
   isActive: boolean;
@@ -206,7 +216,10 @@ function WorkspaceRow({
   onRenameChange: (value: string) => void;
   onRenameCommit: () => void;
   onRenameCancel: () => void;
-  onDelete: (id: string) => void;
+  isConfirmingDelete: boolean;
+  onDeleteRequest: (id: string) => void;
+  onDeleteCancel: () => void;
+  onDeleteConfirm: (id: string) => void;
 }): React.JSX.Element {
   const [hovered, setHovered] = useState(false);
 
@@ -284,7 +297,22 @@ function WorkspaceRow({
         </button>
       )}
 
-      {hovered && !isEditing && (
+      {isConfirmingDelete && (
+        <>
+          <ConfirmationButton
+            label={TEXT.delete}
+            color="var(--color-danger, #f38ba8)"
+            onClick={() => onDeleteConfirm(workspace.id)}
+          />
+          <ConfirmationButton
+            label={TEXT.cancelDelete}
+            color="var(--text-primary-color)"
+            onClick={onDeleteCancel}
+          />
+        </>
+      )}
+
+      {hovered && !isEditing && !isConfirmingDelete && (
         <>
           <ActionButton
             title={TEXT.rename}
@@ -294,13 +322,44 @@ function WorkspaceRow({
           {canDelete && (
             <ActionButton
               title={TEXT.delete}
-              onClick={() => onDelete(workspace.id)}
+              onClick={() => onDeleteRequest(workspace.id)}
               icon={<IconTrash size={ACTION_ICON_SIZE} stroke={TABLER_STROKE} />}
             />
           )}
         </>
       )}
     </div>
+  );
+}
+
+function ConfirmationButton({
+  label,
+  color,
+  onClick
+}: {
+  label: string;
+  color: string;
+  onClick: () => void;
+}): React.JSX.Element {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        height: ACTION_BUTTON_SIZE,
+        padding: "0 0.5rem",
+        border: "1px solid var(--default-border-color, rgba(255,255,255,0.08))",
+        borderRadius: 4,
+        background: "transparent",
+        color,
+        fontSize: CONFIRMATION_FONT_SIZE,
+        fontFamily: "var(--ui-font)",
+        whiteSpace: "nowrap",
+        cursor: "pointer",
+        flexShrink: 0
+      }}
+    >
+      {label}
+    </button>
   );
 }
 
