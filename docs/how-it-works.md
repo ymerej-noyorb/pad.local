@@ -10,7 +10,7 @@ pad.local is an [Electron](https://www.electronjs.org/) app. The window is an [E
 - **Workspaces:** each one is a separate canvas. Terminals and editors keep running when you switch. Give a workspace a folder, and its new terminals, agents and editors open there.
 - **New editor:** lists the editors found on your machine. Each panel runs its own local server (`serve-web`), on its own port.
 - **New terminal:** lists your shells, then your coding agents. An agent starts in the workspace folder and uses your own account and settings.
-- **New browser:** type an address, or pick an AI site. Each AI site has its own session, so you stay logged in.
+- **New browser:** type an address, or pick an AI site. Each AI site has its own session, so you stay logged in. If a local server is stopped, the panel says so and opens the page as soon as the server answers.
 
 ## What is saved
 
