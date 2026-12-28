@@ -39,6 +39,8 @@ You can organize your work across multiple **workspaces** — independent canvas
 
 Pre-built binaries for macOS, Windows, and Linux are available on the [releases page](https://github.com/ymerej-noyorb/pad.local/releases/latest).
 
+> **macOS:** the pre-built app only supports Apple Silicon (M1 and later).
+
 ---
 
 ## 🚀 Getting started
