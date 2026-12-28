@@ -1,0 +1,48 @@
+# How pad.local works
+
+![A project open in pad.local: editor, coding agent, development server and page](screenshot.png)
+
+pad.local is an [Electron](https://www.electronjs.org/) app. The window is an [Excalidraw](https://github.com/excalidraw/excalidraw) canvas, and each panel is an element of that canvas. Press F11 (Windows and Linux) or Ctrl+Cmd+F (macOS) to show a panel full screen, and Escape to leave.
+
+## Toolbar
+
+- **Open project:** choose a folder, then what to open. pad.local creates a workspace with the panels in place. If `package.json` has a `dev` or `start` script, it runs in a terminal with npm, pnpm, yarn or bun, depending on the lock file, and a browser panel opens the address it prints. Otherwise, you get a plain terminal.
+- **Workspaces:** each one is a separate canvas. Terminals and editors keep running when you switch. Give a workspace a folder, and its new terminals, agents and editors open there.
+- **New editor:** lists the editors found on your machine. Each panel runs its own local server (`serve-web`), on its own port.
+- **New terminal:** lists your shells, then your coding agents. An agent starts in the workspace folder and uses your own account and settings.
+- **New browser:** type an address, or pick an AI site. Each AI site has its own session, so you stay logged in.
+
+## What is saved
+
+Everything is saved in the Electron user data folder, or in `padlocal-data` next to the app for the portable Windows version.
+
+| What                         | After a restart                                                     |
+| ---------------------------- | ------------------------------------------------------------------- |
+| Workspaces and their folders | Restored from `workspaces.json`                                     |
+| Canvas of each workspace     | Restored from `scene-{workspaceId}.json`                            |
+| Development server           | Started again; its browser panel follows it if the port changed     |
+| Agent                        | Started again, in a new session                                     |
+| Terminal                     | Reopened in its last folder (zsh and fish: only if they send OSC 7) |
+| Editor                       | Reopened on its last folder                                         |
+| AI sites                     | Still logged in                                                     |
+| Custom browser panel sizes   | Restored                                                            |
+
+Your code stays in its own folder: pad.local does not copy it.
+
+## Network
+
+pad.local has no server of its own, and the canvas and the terminal work offline. Browser panels connect to the sites you open, agents connect to their provider, and the installed app asks GitHub at startup whether a newer version exists.
+
+## Updating
+
+Download the new version from the [releases page](https://github.com/ymerej-noyorb/pad.local/releases/latest) and close pad.local. Your canvases and logins are kept.
+
+- **Windows installer:** run `padlocal-setup.exe` over the current version, without uninstalling it first.
+- **Windows portable zip:** extract the new version to a new folder, then copy the `padlocal-data` folder from the old one into it.
+- **macOS:** open `padlocal.dmg` and replace the app in _Applications_.
+- **Linux `.deb`:** install the new package over the current one.
+- **Linux AppImage:** replace the old file.
+
+## Built with
+
+[Electron](https://www.electronjs.org/), [React](https://react.dev/), [electron-vite](https://electron-vite.org/), [Excalidraw](https://github.com/excalidraw/excalidraw), [xterm.js](https://xtermjs.org/) and [node-pty](https://github.com/microsoft/node-pty).
