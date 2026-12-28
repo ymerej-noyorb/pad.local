@@ -28,6 +28,7 @@ const ACTION_BUTTON_SIZE = 24;
 const TABLER_STROKE = 1.5;
 const JSON_MAX_HEIGHT = 220;
 const PATH_FONT_SIZE = "0.75rem";
+const WORKSPACES_FILE_NAME = "workspaces.json";
 
 const TEXT = {
   title: "App data",
@@ -40,8 +41,8 @@ const TEXT = {
   deleteLabel: "Delete",
   deleteCancelLabel: "Cancel",
   deleteConfirmLabel: "Delete permanently",
-  criticalWarning: "Deleting this file will reset its data on next launch.",
-  importSuccess: "Data imported — restart the app to apply changes.",
+  canvasWarning: "Deleting this file will erase its canvas on next launch.",
+  workspaceListWarning: "Deleting this file will reset workspace names. Canvases are kept.",
   importError: "Import failed: file may be invalid or corrupted."
 } as const;
 
@@ -101,7 +102,7 @@ export default function StoragePanel({
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [fileContent, setFileContent] = useState<Record<string, string>>({});
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
-  const [importNotice, setImportNotice] = useState<"success" | "error" | null>(null);
+  const [importFailed, setImportFailed] = useState(false);
 
   useEffect(() => {
     const ref = positionRef ?? anchorRef;
@@ -153,12 +154,10 @@ export default function StoragePanel({
 
   async function handleImport(): Promise<void> {
     try {
-      const result = await window.api.importData();
-      if (!result.success) return;
-      setImportNotice("success");
-      loadFiles();
+      setImportFailed(false);
+      await window.api.importData(); // reloads the window on success
     } catch {
-      setImportNotice("error");
+      setImportFailed(true);
     }
   }
 
@@ -211,7 +210,7 @@ export default function StoragePanel({
         }}
       />
 
-      {importNotice && (
+      {importFailed && (
         <div
           style={{
             margin: `0 0 ${PADDING}px`,
@@ -219,15 +218,11 @@ export default function StoragePanel({
             borderRadius: ROW_BORDER_RADIUS,
             fontSize: "0.75rem",
             fontFamily: "var(--ui-font)",
-            background:
-              importNotice === "success" ? "rgba(166,227,161,0.12)" : "rgba(243,139,168,0.12)",
-            color:
-              importNotice === "success"
-                ? "var(--color-success, #a6e3a1)"
-                : "var(--color-danger, #f38ba8)"
+            background: "rgba(243,139,168,0.12)",
+            color: "var(--color-danger, #f38ba8)"
           }}
         >
-          {importNotice === "success" ? TEXT.importSuccess : TEXT.importError}
+          {TEXT.importError}
         </div>
       )}
 
@@ -497,11 +492,7 @@ function FileRow({
       </div>
 
       {isConfirmingDelete && (
-        <DeleteConfirmation
-          isCritical={file.isCritical}
-          onConfirm={onDeleteConfirm}
-          onCancel={onDeleteCancel}
-        />
+        <DeleteConfirmation file={file} onConfirm={onDeleteConfirm} onCancel={onDeleteCancel} />
       )}
 
       {isExpanded && <JsonContent content={content} />}
@@ -510,11 +501,11 @@ function FileRow({
 }
 
 function DeleteConfirmation({
-  isCritical,
+  file,
   onConfirm,
   onCancel
 }: {
-  isCritical: boolean;
+  file: DataFile;
   onConfirm: () => void;
   onCancel: () => void;
 }): React.JSX.Element {
@@ -532,7 +523,7 @@ function DeleteConfirmation({
         gap: "0.5rem"
       }}
     >
-      {isCritical && (
+      {file.isCritical && (
         <div
           style={{
             display: "flex",
@@ -549,7 +540,7 @@ function DeleteConfirmation({
             stroke={TABLER_STROKE}
             style={{ marginTop: 1, flexShrink: 0 }}
           />
-          {TEXT.criticalWarning}
+          {file.name === WORKSPACES_FILE_NAME ? TEXT.workspaceListWarning : TEXT.canvasWarning}
         </div>
       )}
       <div style={{ display: "flex", gap: "0.375rem", justifyContent: "flex-end" }}>

@@ -93,7 +93,7 @@ pad.local itself runs locally and has no server of its own. Only the AI and Brow
 
 ## 💾 Persistence
 
-- Workspace list and active workspace → `workspaces.json` in Electron's userData folder
+- Workspace list and active workspace → `workspaces.json` in Electron's userData folder (next to the app, in `padlocal-data`, for the portable Windows zip)
 - Each workspace canvas (elements, positions, zoom level) → `scene-{workspaceId}.json` — one file per workspace
 - Terminal working directory → restored on next launch (zsh and fish only via OSC 7)
 - Editor last opened folder/workspace → restored on next launch

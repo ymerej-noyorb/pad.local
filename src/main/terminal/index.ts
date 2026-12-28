@@ -13,8 +13,19 @@ const CWD_SAVE_DEBOUNCE_MS = 1000;
 const OSC7_REGEX = /\x1b\]7;([^\x07\x1b]+)(?:\x07|\x1b\\)/g;
 
 const sessions = new Map<string, IPty>();
-const cwds: Record<string, string> = loadTerminalCwds();
+// Loaded on first use, not at module init: index.ts may still have to set the userData path.
+let cwdCache: Record<string, string> | null = null;
 let cwdSaveTimer: ReturnType<typeof setTimeout> | undefined;
+
+function getCwds(): Record<string, string> {
+  cwdCache ??= loadTerminalCwds();
+  return cwdCache;
+}
+
+export function resetTerminalCwds(): void {
+  clearTimeout(cwdSaveTimer);
+  cwdCache = null;
+}
 
 function parseCwdFromOsc7(uri: string): string | null {
   try {
@@ -37,9 +48,9 @@ function trackCwd(id: string, data: string): void {
   while ((match = OSC7_REGEX.exec(data)) !== null) {
     const cwd = parseCwdFromOsc7(match[1]);
     if (cwd) {
-      cwds[id] = cwd;
+      getCwds()[id] = cwd;
       clearTimeout(cwdSaveTimer);
-      cwdSaveTimer = setTimeout(() => saveTerminalCwds(cwds), CWD_SAVE_DEBOUNCE_MS);
+      cwdSaveTimer = setTimeout(() => saveTerminalCwds(getCwds()), CWD_SAVE_DEBOUNCE_MS);
     }
   }
 }
@@ -47,7 +58,7 @@ function trackCwd(id: string, data: string): void {
 export function spawnTerminal(id: string, shell: string, cols: number, rows: number): void {
   if (sessions.has(id)) return;
 
-  const cwd = cwds[id] ?? process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
+  const cwd = getCwds()[id] ?? process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
 
   let pty: IPty;
   try {

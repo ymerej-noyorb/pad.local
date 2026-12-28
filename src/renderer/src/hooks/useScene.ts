@@ -4,12 +4,15 @@ import type { SavedScene, NormalizedZoomValue } from "../types/scene";
 
 type ExcalidrawChangeHandler = NonNullable<React.ComponentProps<typeof Excalidraw>["onChange"]>;
 type CurrentScene = {
+  workspaceId: string;
   elements: Parameters<ExcalidrawChangeHandler>[0];
   appState: Parameters<ExcalidrawChangeHandler>[1];
   files: Parameters<ExcalidrawChangeHandler>[2];
 };
 
 const SAVE_DEBOUNCE_MS = 500;
+// Excalidraw reports changes continuously while drawing or panning: save at least this often.
+const SAVE_MAX_DELAY_MS = 5000;
 
 const DEFAULT_SCENE: SavedScene = {
   elements: [],
@@ -29,6 +32,9 @@ export function useScene(workspaceId: string): {
   );
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const currentScene = useRef<CurrentScene | null>(null);
+  const lastSavedScene = useRef<CurrentScene | null>(null);
+  // Time of the oldest change waiting for the save timer.
+  const waitingSince = useRef<number | null>(null);
 
   const initialData = sceneData?.workspaceId === workspaceId ? sceneData.data : null;
   const ready = initialData !== null;
@@ -37,7 +43,8 @@ export function useScene(workspaceId: string): {
     if (!workspaceId) return;
     clearTimeout(saveTimer.current);
     currentScene.current = null;
-    window.api.loadScene().then((json: string | null) => {
+    waitingSince.current = null;
+    window.api.loadScene(workspaceId).then((json: string | null) => {
       let data: SavedScene;
       if (json) {
         try {
@@ -73,22 +80,35 @@ export function useScene(workspaceId: string): {
     });
   }, []);
 
-  const handleChange: ExcalidrawChangeHandler = useCallback(
-    (elements, appState, files) => {
-      currentScene.current = { elements, appState, files };
-      clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
-        window.api.saveScene(serializeScene({ elements, appState, files }));
-      }, SAVE_DEBOUNCE_MS);
-    },
-    [serializeScene]
-  );
-
   const forceSave = useCallback(async (): Promise<void> => {
     clearTimeout(saveTimer.current);
-    if (currentScene.current) {
-      await window.api.saveScene(serializeScene(currentScene.current));
+    waitingSince.current = null;
+    const scene = currentScene.current;
+    if (!scene) return;
+    await window.api.saveScene(scene.workspaceId, serializeScene(scene));
+    lastSavedScene.current = scene;
+  }, [serializeScene]);
+
+  const handleChange: ExcalidrawChangeHandler = useCallback(
+    (elements, appState, files) => {
+      currentScene.current = { workspaceId, elements, appState, files };
+      waitingSince.current ??= Date.now();
+      const remainingDelay = waitingSince.current + SAVE_MAX_DELAY_MS - Date.now();
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(forceSave, Math.min(SAVE_DEBOUNCE_MS, remainingDelay));
+    },
+    [workspaceId, forceSave]
+  );
+
+  // Closing or reloading the window would drop the changes not written yet.
+  useEffect(() => {
+    function saveBeforeUnload(): void {
+      const scene = currentScene.current;
+      if (!scene || scene === lastSavedScene.current) return;
+      window.api.saveSceneSync(scene.workspaceId, serializeScene(scene));
     }
+    window.addEventListener("beforeunload", saveBeforeUnload);
+    return () => window.removeEventListener("beforeunload", saveBeforeUnload);
   }, [serializeScene]);
 
   return { initialData, ready, handleChange, forceSave };
