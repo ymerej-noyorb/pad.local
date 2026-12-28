@@ -101,6 +101,8 @@ const api = {
     chrome: process.versions.chrome
   },
 
+  findNewerVersion: (): Promise<string | null> => ipcRenderer.invoke("update:check"),
+
   openExternal: (url: string): void => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
   },

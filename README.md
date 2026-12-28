@@ -41,6 +41,18 @@ Pre-built binaries for macOS, Windows, and Linux are available on the [releases 
 
 > **macOS:** the pre-built app only supports Apple Silicon (M1 and later).
 
+### Updating
+
+pad.local tells you at startup when a new version is available. Download it from the releases page, close pad.local, then:
+
+- **Windows (installer)** → run `padlocal-setup.exe` over the current version, without uninstalling it first
+- **Windows (portable zip)** → extract the new version to a new folder, then copy the `padlocal-data` folder from the old one into it
+- **macOS** → open `padlocal.dmg` and replace the app in _Applications_
+- **Linux (`.deb`)** → install the new package over the current one
+- **Linux (AppImage)** → replace the old file
+
+Your canvases and logins are kept.
+
 ---
 
 ## 🚀 Getting started
@@ -89,7 +101,7 @@ When you launch pad.local, Electron loads Excalidraw fullscreen. From there:
 
 Each Editor node runs an independent server on its own port. Multiple editors, terminals, AI panels, and browser nodes of different types can coexist on the same canvas. Each AI provider keeps its own isolated session — you stay logged in across restarts.
 
-pad.local itself runs locally and has no server of its own. Only the AI and Browser panels connect to the sites you open in them.
+pad.local itself runs locally and has no server of its own. The AI and Browser panels connect to the sites you open in them, and the installed app asks GitHub at startup whether a newer version exists.
 
 ---
 
