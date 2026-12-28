@@ -38,6 +38,7 @@ export default function App(): React.JSX.Element {
   const [scrollLocked, setScrollLocked] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
+  const [displayedWorkspaceId, setDisplayedWorkspaceId] = useState<string>("");
   const [isSwitching, setIsSwitching] = useState(false);
   const [newerVersion, setNewerVersion] = useState<string | null>(null);
 
@@ -45,6 +46,10 @@ export default function App(): React.JSX.Element {
   const handleScrollChange = useMemo(() => createScrollLock(setScrollLocked), []);
   // Null-out the API reference while Excalidraw is unmounted so stale callbacks are never called.
   const activeExcalidrawAPI = ready ? excalidrawAPI : null;
+  // Excalidraw starts in light mode until it has loaded the scene: give it the theme until then.
+  // Afterwards it must be undefined, or the theme button of the menu disappears.
+  const startupTheme =
+    displayedWorkspaceId === activeWorkspaceId ? undefined : initialData?.appState.theme;
 
   useEffect(() => {
     window.api.listWorkspaces().then((state) => {
@@ -207,6 +212,7 @@ export default function App(): React.JSX.Element {
         <Excalidraw
           excalidrawAPI={setExcalidrawAPI}
           initialData={initialData ?? undefined}
+          theme={startupTheme}
           gridModeEnabled
           renderEmbeddable={renderEmbeddable}
           validateEmbeddable={(link) =>
@@ -215,7 +221,10 @@ export default function App(): React.JSX.Element {
             link === EMBEDDABLE_TYPE_AI ||
             link === EMBEDDABLE_TYPE_BROWSER
           }
-          onChange={handleChange}
+          onChange={(elements, appState, files) => {
+            setDisplayedWorkspaceId(activeWorkspaceId);
+            handleChange(elements, appState, files);
+          }}
           onScrollChange={handleScrollChange}
           renderTopRightUI={() =>
             activeExcalidrawAPI ? (
