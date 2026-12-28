@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { IconWorld, IconBug, IconRefresh, IconDevices, IconHandFinger } from "@tabler/icons-react";
 import DeviceDropdown from "./DeviceDropdown";
 import { colorsByTheme } from "../../theme";
-import { normalizeUrl } from "../../lib/normalizeUrl";
+import { isLocalUrl, moveToServer, normalizeUrl } from "../../lib/normalizeUrl";
 import { ALLOW_POPUPS } from "../../lib/webviewPopups";
 import { patchWebviewIframeHeight } from "../../lib/patchWebview";
 import {
@@ -25,6 +25,7 @@ const TEXT = {
   refresh: "Refresh",
   touchOn: "Touch simulation: on",
   touchOff: "Touch simulation: off",
+  waitingForServer: "Waiting for the server…",
   responsive: "Responsive",
   devtools: "DevTools",
   dimensionSeparator: "×"
@@ -32,6 +33,8 @@ const TEXT = {
 
 interface BrowserPanelProps {
   url: string;
+  // Terminal running the server whose page is shown here.
+  serverTerminalId?: string;
   touchCapable: boolean;
   touchEnabled: boolean;
   width: number;
@@ -45,6 +48,7 @@ interface BrowserPanelProps {
 
 export default function BrowserPanel({
   url: initialUrl,
+  serverTerminalId,
   touchCapable: initialTouchCapable,
   touchEnabled: initialTouchEnabled,
   width,
@@ -55,8 +59,12 @@ export default function BrowserPanel({
   onUrlChange,
   onTouchStateChange
 }: BrowserPanelProps): React.JSX.Element {
-  const [src, setSrc] = useState(() => normalizeUrl(initialUrl));
-  const [addressInput, setAddressInput] = useState(src);
+  const [waitsForServer] = useState(
+    () => serverTerminalId !== undefined && (initialUrl === "" || isLocalUrl(initialUrl))
+  );
+  const [savedUrl] = useState(() => normalizeUrl(initialUrl));
+  const [src, setSrc] = useState(waitsForServer ? "" : savedUrl);
+  const [addressInput, setAddressInput] = useState(savedUrl);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [devtoolsHovered, setDevtoolsHovered] = useState(false);
   const [refreshHovered, setRefreshHovered] = useState(false);
@@ -121,6 +129,21 @@ export default function BrowserPanel({
       detachFullscreen();
     };
   }, [src]);
+
+  useEffect(() => {
+    if (!waitsForServer || !serverTerminalId) return;
+    // The port can change from one start to the next.
+    const openServer = (serverUrl: string): void => {
+      setSrc((current) => current || moveToServer(savedUrl, serverUrl)); // unless the user went elsewhere
+    };
+    const unsubscribe = window.api.onServerUrl((terminalId, serverUrl) => {
+      if (terminalId === serverTerminalId) openServer(serverUrl);
+    });
+    window.api.getServerUrl(serverTerminalId).then((serverUrl) => {
+      if (serverUrl) openServer(serverUrl);
+    });
+    return unsubscribe;
+  }, [waitsForServer, serverTerminalId, savedUrl]);
 
   function handleNavigate(): void {
     const normalized = normalizeUrl(addressInput);
@@ -428,6 +451,20 @@ export default function BrowserPanel({
             background={themeColors.base}
             loaded={loaded}
           />
+        )}
+        {!src && waitsForServer && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              height: "100%",
+              color: themeColors.text,
+              fontSize: INPUT_FONT_SIZE
+            }}
+          >
+            {TEXT.waitingForServer}
+          </div>
         )}
         {devicesOpen && (
           <DeviceDropdown

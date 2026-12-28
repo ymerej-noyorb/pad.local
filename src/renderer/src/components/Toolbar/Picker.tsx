@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 const PICKER_Z_INDEX = 9999;
 const PICKER_BORDER_RADIUS = 8;
 const PICKER_PADDING = 6;
 const OPTION_HEIGHT = "2.25rem";
 const OPTION_PADDING = "0 0.625rem";
-const MESSAGE_PADDING = "0.5rem 0.625rem";
 const OPTION_BORDER_RADIUS = 6;
 const OPTION_FONT_SIZE = "0.9375rem";
 const OPTION_FONT_WEIGHT = 400;
@@ -16,11 +15,12 @@ export interface PickerOption {
   value: string;
   label: string;
   icon?: React.ReactNode;
+  // Draws a line above the option.
+  startsGroup?: boolean;
 }
 
 interface PickerProps {
   options: PickerOption[];
-  emptyMessage?: string;
   onSelect: (value: string) => void;
   onClose: () => void;
   anchorRef: React.RefObject<HTMLElement | null>;
@@ -31,7 +31,6 @@ const MENU_GAP = 8;
 
 export default function Picker({
   options,
-  emptyMessage,
   onSelect,
   onClose,
   anchorRef,
@@ -86,22 +85,32 @@ export default function Picker({
         zIndex: PICKER_Z_INDEX
       }}
     >
-      {options.length === 0 && emptyMessage && (
-        <div
-          style={{
-            padding: MESSAGE_PADDING,
-            color: "var(--text-primary-color)",
-            fontSize: OPTION_FONT_SIZE,
-            fontFamily: "var(--ui-font)"
-          }}
-        >
-          {emptyMessage}
-        </div>
-      )}
-      {options.map((option) => (
-        <PickerRow key={option.value} option={option} onSelect={onSelect} />
-      ))}
+      <PickerOptions options={options} onSelect={onSelect} />
     </div>
+  );
+}
+
+export function PickerOptions({
+  options,
+  onSelect
+}: Pick<PickerProps, "options" | "onSelect">): React.JSX.Element {
+  return (
+    <>
+      {options.map((option) => (
+        <Fragment key={option.value}>
+          {option.startsGroup && (
+            <div
+              style={{
+                height: 1,
+                background: "var(--default-border-color, rgba(255,255,255,0.08))",
+                margin: `${PICKER_PADDING}px 0`
+              }}
+            />
+          )}
+          <PickerRow option={option} onSelect={onSelect} />
+        </Fragment>
+      ))}
+    </>
   );
 }
 

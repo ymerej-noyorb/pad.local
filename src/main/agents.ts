@@ -1,5 +1,6 @@
 import { execFile, spawn } from "child_process";
-import { detectShells, findDetectedShell } from "./terminal/detect";
+import { getCommandShell, getUnixShell } from "./terminal/detect";
+import type { CommandShell } from "./terminal/detect";
 import type { AgentInfo, AgentType } from "../shared/types";
 
 const DETECTION_TIMEOUT_MS = 5000;
@@ -7,17 +8,14 @@ const FOUND_MARKER = "padlocal-agent:";
 const WINDOWS_EXECUTABLE_REGEX = /\.(exe|cmd|bat)$/i;
 
 const TEXT = {
-  notInstalled: (label: string) => `${label} is not installed`,
-  noShell: "No shell found"
+  notInstalled: (label: string) => `${label} is not installed`
 } as const;
 
 interface AgentDefinition extends AgentInfo {
   command: string;
 }
 
-interface AgentLaunch {
-  shell: string;
-  shellArgs: string[];
+interface AgentLaunch extends CommandShell {
   command: string;
 }
 
@@ -46,10 +44,6 @@ function findWindowsExecutable(command: string): Promise<string | null> {
       }
     );
   });
-}
-
-function getUnixShell(): string | null {
-  return (findDetectedShell(process.env.SHELL ?? "") ?? detectShells()[0])?.path ?? null;
 }
 
 // Desktop apps do not get the PATH set in shell profiles, where most agents add themselves.
@@ -109,11 +103,8 @@ export async function getAgentLaunch(type: AgentType): Promise<AgentLaunch> {
     // own "claude.cmd" would run it. PowerShell can refuse to run agents installed with npm.
     const executable = await findWindowsExecutable(definition.command);
     if (!executable) throw new Error(TEXT.notInstalled(definition.label));
-    return { shell: process.env.COMSPEC ?? "cmd.exe", shellArgs: [], command: `"${executable}"` };
+    return { ...getCommandShell(), command: `"${executable}"` };
   }
 
-  const shell = getUnixShell();
-  if (!shell) throw new Error(TEXT.noShell);
-  // A login shell, like the one used for detection.
-  return { shell, shellArgs: ["-l"], command: definition.command };
+  return { ...getCommandShell(), command: definition.command };
 }

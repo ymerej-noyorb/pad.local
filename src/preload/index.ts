@@ -6,6 +6,7 @@ import type {
   EditorType,
   EditorError,
   EditorInfo,
+  ProjectInfo,
   ShellInfo,
   TerminalOutput,
   WorkspacesState,
@@ -24,6 +25,9 @@ const api = {
     ipcRenderer.invoke("workspace:switch", id),
   chooseWorkspaceFolder: (id: string): Promise<WorkspacesState> =>
     ipcRenderer.invoke("workspace:chooseFolder", id),
+
+  chooseProject: (): Promise<ProjectInfo | null> => ipcRenderer.invoke("project:choose"),
+  createProject: (): Promise<WorkspacesState> => ipcRenderer.invoke("project:create"),
 
   saveScene: (workspaceId: string, json: string): Promise<void> =>
     ipcRenderer.invoke("scene:save", workspaceId, json),
@@ -83,6 +87,17 @@ const api = {
   },
   getCursorPosition: (): Promise<{ x: number; y: number }> =>
     ipcRenderer.invoke("cursor:getPosition"),
+
+  getServerUrl: (terminalId: string): Promise<string | null> =>
+    ipcRenderer.invoke("terminal:serverUrl?", terminalId),
+  onServerUrl: (callback: (terminalId: string, url: string) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, terminalId: string, url: string): void =>
+      callback(terminalId, url);
+    ipcRenderer.on("terminal:serverUrl", handler);
+    return () => {
+      ipcRenderer.removeListener("terminal:serverUrl", handler);
+    };
+  },
 
   terminalPreloadPath: join(__dirname, "terminal.js"),
 

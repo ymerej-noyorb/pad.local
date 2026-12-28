@@ -3,6 +3,7 @@ import type { IPty } from "node-pty";
 import { BrowserWindow } from "electron";
 import { existsSync } from "fs";
 import { getActiveWorkspaceFolder } from "../workspaces";
+import { createServerUrlDetector } from "./serverUrl";
 import { loadTerminalCwds, saveTerminalCwds } from "./state";
 import type { TerminalOutput } from "../../shared/types";
 
@@ -24,6 +25,7 @@ interface TerminalSession {
   pty: IPty;
   // Replayed when the panel is mounted again, for example after a workspace switch.
   history: TerminalOutput;
+  serverUrl: string | null;
 }
 
 const sessions = new Map<string, TerminalSession>();
@@ -80,9 +82,10 @@ function appendToHistory(history: TerminalOutput, data: string): void {
   }
 }
 
-function getStartFolder(id: string): string {
+function getStartFolder(id: string, hasCommand: boolean): string {
   const lastFolder = getCwds()[id];
-  if (lastFolder) return lastFolder;
+  // A command belongs to the project, wherever the user went afterwards in that terminal.
+  if (lastFolder && !hasCommand) return lastFolder;
   const workspaceFolder = getActiveWorkspaceFolder();
   if (workspaceFolder) {
     if (!existsSync(workspaceFolder)) throw new Error(TEXT.folderNotFound(workspaceFolder));
@@ -96,6 +99,8 @@ interface TerminalOptions {
   shellArgs?: string[];
   // Typed into the shell once it starts, so that the shell remains when the command ends.
   command?: string;
+  // Reports the address of the server that the command starts.
+  detectServerUrl?: boolean;
   cols: number;
   rows: number;
 }
@@ -103,12 +108,12 @@ interface TerminalOptions {
 // Returns what the terminal already printed if it is running.
 export function spawnTerminal(
   id: string,
-  { shell, shellArgs = [], command, cols, rows }: TerminalOptions
+  { shell, shellArgs = [], command, detectServerUrl, cols, rows }: TerminalOptions
 ): TerminalOutput {
   const runningSession = sessions.get(id);
   if (runningSession) return runningSession.history;
 
-  const cwd = getStartFolder(id);
+  const cwd = getStartFolder(id, command !== undefined);
 
   let pty: IPty;
   try {
@@ -128,10 +133,18 @@ export function spawnTerminal(
   }
 
   const history: TerminalOutput = { data: "", end: 0 };
+  const session: TerminalSession = { pty, history, serverUrl: null };
+  const readServerUrl = createServerUrlDetector((url) => {
+    session.serverUrl = url;
+    BrowserWindow.getAllWindows().forEach((window) => {
+      window.webContents.send("terminal:serverUrl", id, url);
+    });
+  });
 
   pty.onData((data) => {
     trackCwd(id, data);
     appendToHistory(history, data);
+    if (detectServerUrl) readServerUrl(data);
     BrowserWindow.getAllWindows().forEach((window) => {
       window.webContents.send("terminal:data", { id, data, end: history.end });
     });
@@ -141,9 +154,13 @@ export function spawnTerminal(
     sessions.delete(id);
   });
 
-  sessions.set(id, { pty, history });
+  sessions.set(id, session);
   if (command) pty.write(`${command}\r`);
   return history;
+}
+
+export function getServerUrl(id: string): string | null {
+  return sessions.get(id)?.serverUrl ?? null;
 }
 
 export function writeTerminal(id: string, data: string): void {

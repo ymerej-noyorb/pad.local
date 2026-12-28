@@ -30,7 +30,7 @@ Open source. No cloud. No auth. No database.
 
 All panels live as nodes inside the Excalidraw canvas — drag them anywhere, resize them, draw around them. Any panel can go fullscreen with F11 (Windows / Linux) or Ctrl+Cmd+F (macOS) — Escape to exit.
 
-You can organize your work across multiple **workspaces** — independent canvases, each with its own layout of panels. Switch, create, rename, or delete workspaces from the toolbar. Give a workspace a **folder** and its new terminals, agents, and editors open there.
+You can organize your work across multiple **workspaces** — independent canvases, each with its own layout of panels. Switch, create, rename, or delete workspaces from the toolbar. **Open project** (the rocket icon) sets one up in one go: choose a folder, and your editor, your agent, the development server, and the page it serves open side by side. You can also give any workspace a **folder**: its new terminals, agents, and editors open there.
 
 ![pad.local screenshot](docs/screenshot.png)
 
@@ -94,12 +94,11 @@ npm run dev
 
 When you launch pad.local, Electron loads Excalidraw fullscreen. From there:
 
+- **Open project** → choose a folder, then what to open → pad.local creates a workspace with the panels already in place; if the folder's `package.json` has a `dev` or `start` script, it runs in a terminal (with npm, pnpm, yarn, or bun, depending on the lock file) and a browser node opens the address it prints; otherwise you get a plain terminal
 - **Workspaces** → the folders icon in the toolbar opens the workspace switcher; each workspace is an independent canvas with its own layout of panels; create, rename, delete, or switch workspaces instantly — terminal sessions and editor servers survive the switch
 - **New editor** → a picker lists the VS Code forks detected on your machine (VS Code, Cursor, Windsurf, VSCodium) → selecting one spawns its `serve-web` server on demand and embeds it as a canvas node
-- **New terminal** → a picker lists the shells detected on your OS → selecting one spawns a PTY and embeds it as a canvas node
-- **New agent** → a picker lists the coding agents installed on your machine → selecting one starts it in a terminal, in the workspace folder (pad.local asks for one the first time); the agent uses your own account and settings
-- **New AI** → a picker lists all supported AI providers → selecting one opens the provider's web interface in a webview node, authenticated via your own session (no API key needed)
-- **New browser** → a blank browser node appears instantly with an address bar — type a URL and hit Enter to load it; pick a device from the preset dropdown (full Firefox device list + custom sizes) to resize the node instantly; enable touch simulation for phone/tablet presets to test touch interactions; open the embedded DevTools to inspect the page
+- **New terminal** → a picker lists the shells detected on your OS, then the coding agents installed on your machine → selecting one spawns a PTY and embeds it as a canvas node; an agent starts in the workspace folder (pad.local asks for one the first time) and uses your own account and settings
+- **New browser** → type a URL and hit Enter to open it in a browser node, or pick an AI provider to open its web interface, authenticated via your own session (no API key needed); in a browser node, pick a device from the preset dropdown (full Firefox device list + custom sizes) to resize the node instantly; enable touch simulation for phone/tablet presets to test touch interactions; open the embedded DevTools to inspect the page
 
 Each Editor node runs an independent server on its own port. Multiple editors, terminals, AI panels, and browser nodes of different types can coexist on the same canvas. Each AI provider keeps its own isolated session — you stay logged in across restarts.
 
@@ -112,6 +111,7 @@ pad.local itself runs locally and has no server of its own. The AI and Browser p
 - Workspace list and active workspace → `workspaces.json` in Electron's userData folder (next to the app, in `padlocal-data`, for the portable Windows zip)
 - Each workspace canvas (elements, positions, zoom level) → `scene-{workspaceId}.json` — one file per workspace
 - Workspace folder → restored on next launch; choosing another one also resets the last folder opened in its editors
+- Development server of a project → started again on next launch, and its browser node follows it if the port changed
 - Agent → started again on next launch, in a new session
 - Terminal working directory → restored on next launch (zsh and fish only via OSC 7)
 - Editor last opened folder/workspace → restored on next launch

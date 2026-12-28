@@ -5,9 +5,17 @@ import { detectAgents, getAgentLaunch } from "./agents";
 import { startEditor, getEditorReady, getEditorError, getEditorPort } from "./editor";
 import { forgetEditorUrls, loadEditorUrl, resetEditorUrls, saveEditorUrl } from "./editor/state";
 import { detectEditors } from "./editor/detect";
-import { detectShells, findDetectedShell } from "./terminal/detect";
-import { spawnTerminal, writeTerminal, resizeTerminal, resetTerminalCwds } from "./terminal";
+import { detectShells, findDetectedShell, getCommandShell } from "./terminal/detect";
 import {
+  getServerUrl,
+  spawnTerminal,
+  writeTerminal,
+  resizeTerminal,
+  resetTerminalCwds
+} from "./terminal";
+import { describeProject, findDevCommand } from "./project";
+import {
+  getActiveWorkspaceFolder,
   getWorkspaceFolder,
   getWorkspacesState,
   isKnownWorkspace,
@@ -29,6 +37,24 @@ import {
 } from "./storage";
 import type { AgentType, EditorType } from "../shared/types";
 
+// Folder chosen in the "Open project" dialog, until the user confirms.
+let chosenProjectFolder: string | null = null;
+
+async function askForFolder(
+  event: Electron.IpcMainInvokeEvent,
+  title: string,
+  defaultPath?: string
+): Promise<string | null> {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window) return null;
+  const result = await dialog.showOpenDialog(window, {
+    title,
+    defaultPath,
+    properties: ["openDirectory", "createDirectory"]
+  });
+  return result.canceled ? null : (result.filePaths[0] ?? null);
+}
+
 export function registerIpcHandlers(): void {
   ipcMain.handle("workspace:list", () => getWorkspacesState());
   ipcMain.handle("workspace:create", (_event, name: string) => createWorkspace(name));
@@ -40,19 +66,22 @@ export function registerIpcHandlers(): void {
 
   // The folder comes from the dialog, never from the renderer.
   ipcMain.handle("workspace:chooseFolder", async (event, id: string) => {
-    const window = BrowserWindow.fromWebContents(event.sender);
-    if (!window || !isKnownWorkspace(id)) return getWorkspacesState();
-    const result = await dialog.showOpenDialog(window, {
-      title: "Choose the workspace folder",
-      defaultPath: getWorkspaceFolder(id),
-      properties: ["openDirectory", "createDirectory"]
-    });
-    const folder = result.filePaths[0];
-    if (!result.canceled && folder && folder !== getWorkspaceFolder(id)) {
+    if (!isKnownWorkspace(id)) return getWorkspacesState();
+    const folder = await askForFolder(event, "Choose the workspace folder", getWorkspaceFolder(id));
+    if (folder && folder !== getWorkspaceFolder(id)) {
       setWorkspaceFolder(id, folder);
       await forgetEditorUrls(id);
     }
     return getWorkspacesState();
+  });
+
+  ipcMain.handle("project:choose", async (event) => {
+    chosenProjectFolder = await askForFolder(event, "Open a project");
+    return chosenProjectFolder && describeProject(chosenProjectFolder);
+  });
+  ipcMain.handle("project:create", () => {
+    if (!chosenProjectFolder) throw new Error("No project folder chosen");
+    return createWorkspace(describeProject(chosenProjectFolder).name, chosenProjectFolder);
   });
 
   ipcMain.handle("scene:load", (_event, workspaceId: string) => loadScene(workspaceId));
@@ -101,6 +130,20 @@ export function registerIpcHandlers(): void {
       return spawnTerminal(id, { shell: detectedShell.path, cols, rows });
     }
   );
+  // The command is read from the project again: the renderer never provides one.
+  ipcMain.handle("devServer:spawn", (_event, id: string, cols: number, rows: number) => {
+    const folder = getActiveWorkspaceFolder();
+    const command = (folder && findDevCommand(folder)) || undefined;
+    return spawnTerminal(id, {
+      ...getCommandShell(),
+      command,
+      detectServerUrl: true,
+      cols,
+      rows
+    });
+  });
+  ipcMain.handle("terminal:serverUrl?", (_event, id: string) => getServerUrl(id));
+
   ipcMain.handle("terminal:write", (_event, id: string, data: string) => writeTerminal(id, data));
   ipcMain.handle("terminal:resize", (_event, id: string, cols: number, rows: number) =>
     resizeTerminal(id, cols, rows)

@@ -120,9 +120,9 @@ export function getWorkspacesState(): WorkspacesState {
   return state;
 }
 
-export function createWorkspace(name: string): WorkspacesState {
+export function createWorkspace(name: string, folder?: string): WorkspacesState {
   const id = crypto.randomUUID();
-  state.workspaces.push({ id, name });
+  state.workspaces.push({ id, name, folder });
   state.activeId = id;
   persistWorkspaces();
   return state;

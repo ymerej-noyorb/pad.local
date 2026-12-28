@@ -19,6 +19,7 @@ declare global {
         cols: number,
         rows: number
       ) => Promise<TerminalOutput>;
+      devServerSpawn: (id: string, cols: number, rows: number) => Promise<TerminalOutput>;
       terminalWrite: (id: string, data: string) => Promise<void>;
       terminalResize: (id: string, cols: number, rows: number) => Promise<void>;
       onTerminalData: (callback: (id: string, output: TerminalOutput) => void) => () => void;
@@ -76,11 +77,14 @@ export default function TerminalPage(): React.JSX.Element {
       else writeOutput(output);
     });
 
-    const spawned = agentType
-      ? window.terminalApi.agentSpawn(id, agentType, xterm.cols, xterm.rows)
-      : window.terminalApi.terminalSpawn(id, shell, xterm.cols, xterm.rows);
+    const spawn = (): Promise<TerminalOutput> => {
+      const { cols, rows } = xterm;
+      if (agentType) return window.terminalApi.agentSpawn(id, agentType, cols, rows);
+      if (params.has("devServer")) return window.terminalApi.devServerSpawn(id, cols, rows);
+      return window.terminalApi.terminalSpawn(id, shell, cols, rows);
+    };
 
-    spawned
+    spawn()
       .then((history) => {
         writtenEnd = history.end;
         xterm.write(history.data, () => {

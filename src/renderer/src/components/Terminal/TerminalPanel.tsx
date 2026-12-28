@@ -13,6 +13,7 @@ interface TerminalProps {
   id: string;
   shell: string;
   agentType?: AgentType;
+  devServer: boolean;
   scrollLocked: boolean;
 }
 
@@ -20,16 +21,18 @@ export default function Terminal({
   id,
   shell,
   agentType,
+  devServer,
   scrollLocked
 }: TerminalProps): React.JSX.Element {
   const webviewRef = useRef<Electron.WebviewTag>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const terminalPageUrl = new URL("terminal.html", window.location.href).href;
-  const startParameter = agentType
-    ? `agent=${encodeURIComponent(agentType)}`
-    : `shell=${encodeURIComponent(shell)}`;
-  const src = `${terminalPageUrl}?id=${encodeURIComponent(id)}&${startParameter}`;
+  const parameters = new URLSearchParams({ id });
+  if (agentType) parameters.set("agent", agentType);
+  else if (devServer) parameters.set("devServer", "true");
+  else parameters.set("shell", shell);
+  const src = `${terminalPageUrl}?${parameters}`;
 
   useEffect(() => {
     const webview = webviewRef.current;

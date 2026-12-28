@@ -3,8 +3,8 @@ import type { ExcalidrawEmbeddableElement } from "@excalidraw/excalidraw/element
 import type { EmbeddableType } from "../types/embeddable";
 import type { SceneElement } from "../types/scene";
 
-const NODE_WIDTH = 800;
-const NODE_HEIGHT = 500;
+export const NODE_WIDTH = 800;
+export const NODE_HEIGHT = 500;
 const NODE_STROKE_WIDTH = 2;
 const NODE_OPACITY = 100;
 const RANDOM_INT_MAX = 2 ** 31;
@@ -37,7 +37,6 @@ function findNonOverlappingPosition(
   return { x, y };
 }
 
-// Return type is the Excalidraw internal embeddable element shape — not exported from the public API.
 export function createEmbeddableElement(
   type: EmbeddableType,
   typeData: Record<string, string>,
@@ -49,7 +48,16 @@ export function createEmbeddableElement(
   const baseX = window.innerWidth / 2 / zoom - scrollX - NODE_WIDTH / 2;
   const baseY = window.innerHeight / 2 / zoom - scrollY - NODE_HEIGHT / 2;
   const { x, y } = findNonOverlappingPosition(baseX, baseY, existingElements);
+  return createEmbeddableAt(type, typeData, x, y);
+}
 
+// Return type is the Excalidraw internal embeddable element shape — not exported from the public API.
+export function createEmbeddableAt(
+  type: EmbeddableType,
+  typeData: Record<string, string>,
+  x: number,
+  y: number
+): ExcalidrawEmbeddableElement {
   return {
     id: crypto.randomUUID(),
     type: "embeddable" as const,

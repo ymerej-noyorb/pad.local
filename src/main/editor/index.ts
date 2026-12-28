@@ -4,15 +4,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 import http from "http";
-import { connect } from "net";
 import { BrowserWindow } from "electron";
 import { EDITOR_FALLBACK_PORTS, EDITOR_PORTS } from "../constants";
+import { isPortListening } from "../ports";
 import { getEditorBinary } from "./detect";
 import type { EditorError, EditorType } from "../../shared/types";
 
 const POLL_INTERVAL_MS = 500;
-const PORT_CHECK_TIMEOUT_MS = 300;
-const LOOPBACK_HOSTS = ["127.0.0.1", "::1"];
 
 interface EditorSession {
   process: ChildProcess;
@@ -89,27 +87,11 @@ function buildServeWebArgs(type: EditorType, port: number): string[] {
   return args;
 }
 
-// Connecting detects any listener, whatever address it is bound to. Windows is slow to report
-// a closed port, hence the timeout: a local listener answers almost instantly.
-function isListening(host: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = connect({ host, port });
-    const finish = (listening: boolean): void => {
-      socket.destroy();
-      resolve(listening);
-    };
-    socket.setTimeout(PORT_CHECK_TIMEOUT_MS, () => finish(false));
-    socket.once("connect", () => finish(true));
-    socket.once("error", () => finish(false));
-  });
-}
-
 async function findFreePort(type: EditorType): Promise<number | null> {
   const usedPorts = new Set([...sessions.values()].map((session) => session.port));
   for (const port of [EDITOR_PORTS[type], ...EDITOR_FALLBACK_PORTS]) {
     if (usedPorts.has(port)) continue;
-    const listening = await Promise.all(LOOPBACK_HOSTS.map((host) => isListening(host, port)));
-    if (!listening.includes(true)) return port;
+    if (!(await isPortListening(port))) return port;
   }
   return null;
 }

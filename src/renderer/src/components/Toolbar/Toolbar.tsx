@@ -8,9 +8,9 @@ import {
   IconBrandGit,
   IconBrandGithubCopilot,
   IconCode,
+  IconRocket,
   IconTerminal,
   IconRobot,
-  IconSparkles,
   IconWorld,
   IconInfoCircle,
   IconFolders
@@ -23,6 +23,7 @@ import type {
   AiProvider,
   EditorType,
   EditorInfo,
+  ProjectInfo,
   ShellInfo,
   Workspace
 } from "../../../../shared/types";
@@ -31,6 +32,8 @@ import Icon from "../Icon";
 import Picker, { type PickerOption } from "./Picker";
 import AboutPanel from "../About/AboutPanel";
 import BrowserUrlInput from "../Browser/BrowserUrlInput";
+import ProjectPanel from "../Project/ProjectPanel";
+import type { ProjectPanels } from "../../types/project";
 import WorkspacePanel from "../WorkspaceSwitcher/WorkspacePanel";
 import StoragePanel from "../Storage/StoragePanel";
 
@@ -42,6 +45,7 @@ interface Props {
   onSwitchWorkspace: (id: string) => void;
   onRenameWorkspace: (id: string, name: string) => void;
   onCreateWorkspace: () => void;
+  onOpenProject: (panels: ProjectPanels) => void;
   onDeleteWorkspace: (id: string) => void;
   // Resolves to false when the user closes the dialog without choosing.
   onChooseWorkspaceFolder: (id: string) => Promise<boolean>;
@@ -55,13 +59,10 @@ const ISLAND_GAP = "0.125rem";
 const ISLAND_PADDING = "0.375rem";
 
 const TEXT = {
+  openProject: "Open project",
   workspaces: "Workspaces",
   addEditor: "New editor",
   addTerminal: "New terminal",
-  addAgent: "New agent",
-  noAgent:
-    "No coding agent found. Install one, such as Claude Code or Codex, then restart the app.",
-  addAi: "New AI",
   addBrowser: "New browser",
   about: "About"
 } as const;
@@ -95,7 +96,8 @@ const AI_ICONS: Record<AiProvider, React.JSX.Element> = {
   mistral: <Icon name="mistral" size={SI_ICON_PX} />
 };
 
-const AI_OPTIONS: PickerOption[] = AI_PROVIDERS.map((provider) => ({
+const AI_OPTIONS: PickerOption[] = AI_PROVIDERS.map((provider, index) => ({
+  startsGroup: index === 0,
   value: provider.id,
   label: provider.label,
   icon: AI_ICONS[provider.id]
@@ -176,24 +178,23 @@ export default function Toolbar({
   onSwitchWorkspace,
   onRenameWorkspace,
   onCreateWorkspace,
+  onOpenProject,
   onDeleteWorkspace,
   onChooseWorkspaceFolder
 }: Props): React.JSX.Element {
   const [editorOptions, setEditorOptions] = useState<PickerOption[]>([]);
   const [detectedEditors, setDetectedEditors] = useState<EditorInfo[]>([]);
   const [shellOptions, setShellOptions] = useState<PickerOption[]>([]);
-  // Null until detection ends.
-  const [agentOptions, setAgentOptions] = useState<PickerOption[] | null>(null);
+  const [project, setProject] = useState<ProjectInfo | null>(null);
+  const [agentOptions, setAgentOptions] = useState<PickerOption[]>([]);
   const [activePicker, setActivePicker] = useState<
-    "workspace" | "editor" | "terminal" | "agent" | "ai" | "browser" | "about" | "storage" | null
+    "project" | "workspace" | "editor" | "terminal" | "browser" | "about" | "storage" | null
   >(null);
 
   const toolbarRef = useRef<HTMLDivElement>(null);
   const workspaceButtonRef = useRef<HTMLButtonElement>(null);
   const editorButtonRef = useRef<HTMLButtonElement>(null);
   const terminalButtonRef = useRef<HTMLButtonElement>(null);
-  const agentButtonRef = useRef<HTMLButtonElement>(null);
-  const aiButtonRef = useRef<HTMLButtonElement>(null);
   const browserButtonRef = useRef<HTMLButtonElement>(null);
   const aboutButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -233,6 +234,14 @@ export default function Toolbar({
     () => window.api.onOpenBrowserPanel((url) => addBrowserPanel(excalidrawAPI, url)),
     [excalidrawAPI]
   );
+
+  async function handleChooseProject(): Promise<void> {
+    setActivePicker(null);
+    const chosenProject = await window.api.chooseProject();
+    if (!chosenProject) return;
+    setProject(chosenProject);
+    setActivePicker("project");
+  }
 
   function handleEditorSelect(editorType: string): void {
     setActivePicker(null);
@@ -282,6 +291,11 @@ export default function Toolbar({
     excalidrawAPI.updateScene({ elements: [...existingElements, newElement] });
   }
 
+  function handleTerminalSelect(value: string): void {
+    if (agentOptions.some((option) => option.value === value)) handleAgentSelect(value);
+    else handleShellSelect(value);
+  }
+
   function handleBrowserAdd(url: string): void {
     setActivePicker(null);
     addBrowserPanel(excalidrawAPI, url);
@@ -318,6 +332,11 @@ export default function Toolbar({
         }}
       >
         <ToolButton
+          icon={<IconRocket size={ICON_PX} stroke={TABLER_STROKE} />}
+          title={TEXT.openProject}
+          onClick={handleChooseProject}
+        />
+        <ToolButton
           buttonRef={workspaceButtonRef}
           icon={<IconFolders size={ICON_PX} stroke={TABLER_STROKE} />}
           title={TEXT.workspaces}
@@ -336,18 +355,6 @@ export default function Toolbar({
           onClick={() => setActivePicker(activePicker === "terminal" ? null : "terminal")}
         />
         <ToolButton
-          buttonRef={agentButtonRef}
-          icon={<IconRobot size={ICON_PX} stroke={TABLER_STROKE} />}
-          title={TEXT.addAgent}
-          onClick={() => setActivePicker(activePicker === "agent" ? null : "agent")}
-        />
-        <ToolButton
-          buttonRef={aiButtonRef}
-          icon={<IconSparkles size={ICON_PX} stroke={TABLER_STROKE} />}
-          title={TEXT.addAi}
-          onClick={() => setActivePicker(activePicker === "ai" ? null : "ai")}
-        />
-        <ToolButton
           buttonRef={browserButtonRef}
           icon={<IconWorld size={ICON_PX} stroke={TABLER_STROKE} />}
           title={TEXT.addBrowser}
@@ -360,6 +367,21 @@ export default function Toolbar({
           onClick={() => setActivePicker(activePicker === "about" ? null : "about")}
         />
       </div>
+
+      {activePicker === "project" && project && (
+        <ProjectPanel
+          project={project}
+          editorOptions={editorOptions}
+          agentOptions={agentOptions}
+          shellOptions={shellOptions}
+          positionRef={toolbarRef}
+          onOpen={(panels) => {
+            setActivePicker(null);
+            onOpenProject(panels);
+          }}
+          onClose={() => setActivePicker(null)}
+        />
+      )}
 
       {activePicker === "workspace" && (
         <WorkspacePanel
@@ -389,31 +411,13 @@ export default function Toolbar({
 
       {activePicker === "terminal" && shellOptions.length > 0 && (
         <Picker
-          options={shellOptions}
-          onSelect={handleShellSelect}
+          options={[
+            ...shellOptions,
+            ...agentOptions.map((option, index) => ({ ...option, startsGroup: index === 0 }))
+          ]}
+          onSelect={handleTerminalSelect}
           onClose={() => setActivePicker(null)}
           anchorRef={terminalButtonRef}
-          positionRef={toolbarRef}
-        />
-      )}
-
-      {activePicker === "agent" && agentOptions && (
-        <Picker
-          options={agentOptions}
-          emptyMessage={TEXT.noAgent}
-          onSelect={handleAgentSelect}
-          onClose={() => setActivePicker(null)}
-          anchorRef={agentButtonRef}
-          positionRef={toolbarRef}
-        />
-      )}
-
-      {activePicker === "ai" && (
-        <Picker
-          options={AI_OPTIONS}
-          onSelect={handleAiSelect}
-          onClose={() => setActivePicker(null)}
-          anchorRef={aiButtonRef}
           positionRef={toolbarRef}
         />
       )}
@@ -423,6 +427,8 @@ export default function Toolbar({
           anchorRef={browserButtonRef}
           positionRef={toolbarRef}
           onSubmit={handleBrowserAdd}
+          options={AI_OPTIONS}
+          onSelect={handleAiSelect}
           onClose={() => setActivePicker(null)}
         />
       )}

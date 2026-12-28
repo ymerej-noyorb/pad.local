@@ -45,6 +45,12 @@ export interface Workspace {
   folder?: string;
 }
 
+export interface ProjectInfo {
+  name: string;
+  // Null when the folder has no development script.
+  devCommand: string | null;
+}
+
 export interface WorkspacesState {
   workspaces: Workspace[];
   activeId: string;

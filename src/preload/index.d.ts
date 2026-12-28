@@ -4,6 +4,7 @@ import type {
   EditorType,
   EditorError,
   EditorInfo,
+  ProjectInfo,
   ShellInfo,
   TerminalOutput,
   WorkspacesState,
@@ -20,6 +21,9 @@ declare global {
       deleteWorkspace: (id: string) => Promise<WorkspacesState>;
       switchWorkspace: (id: string) => Promise<WorkspacesState>;
       chooseWorkspaceFolder: (id: string) => Promise<WorkspacesState>;
+
+      chooseProject: () => Promise<ProjectInfo | null>;
+      createProject: () => Promise<WorkspacesState>;
 
       saveScene: (workspaceId: string, json: string) => Promise<void>;
       saveSceneSync: (workspaceId: string, json: string) => void;
@@ -41,6 +45,9 @@ declare global {
       browserSetTouchEmulation: (webContentsId: number, enabled: boolean) => Promise<void>;
       onOpenBrowserPanel: (callback: (url: string) => void) => () => void;
       getCursorPosition: () => Promise<{ x: number; y: number }>;
+
+      getServerUrl: (terminalId: string) => Promise<string | null>;
+      onServerUrl: (callback: (terminalId: string, url: string) => void) => () => void;
 
       terminalPreloadPath: string;
 
