@@ -63,3 +63,14 @@ jobs:
         env:
           # Skip macOS code signing in CI — no certificate available
           CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: 🖥️ Check that terminals can start
+        if: runner.os == 'macOS'
+        run: |
+          ls -l dist/mac*/*.app/Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+          node -e '
+            const pty = require("node-pty").spawn("/bin/sh", ["-c", "echo Terminal started"], {});
+            pty.onData((data) => process.stdout.write(data));
+            pty.onExit(({ exitCode }) => process.exit(exitCode));
+          '
+          test -x dist/mac*/*.app/Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/darwin-arm64/spawn-helper

@@ -2,15 +2,17 @@ import { BrowserWindow, shell, session } from "electron";
 import { join } from "path";
 import { is } from "@electron-toolkit/utils";
 import icon from "../../build/icon.png?asset";
-import { EDITOR_PORTS } from "./constants";
+import { EDITOR_FALLBACK_PORTS, EDITOR_PORTS } from "./constants";
 import { AI_PROVIDERS } from "../shared/aiProviders";
 
 const WINDOW_WIDTH = 900;
 const WINDOW_HEIGHT = 670;
 
-// Covers all editor ports (8080–8083) so VS Code fork headers are patched regardless of which
+// Covers every port an editor can use so VS Code fork headers are patched regardless of which
 // editors the user launches.
-const EDITOR_URL_PATTERNS = Object.values(EDITOR_PORTS).map((port) => `http://localhost:${port}/*`);
+const EDITOR_URL_PATTERNS = [...Object.values(EDITOR_PORTS), ...EDITOR_FALLBACK_PORTS].map(
+  (port) => `http://localhost:${port}/*`
+);
 
 // VS Code serve-web uses the request's Accept-Language header to decide whether
 // to inject an external locale NLS script (e.g. vscode-unpkg.net/nls/.../fr/).
