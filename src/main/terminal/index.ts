@@ -1,6 +1,8 @@
 import { spawn } from "node-pty";
 import type { IPty } from "node-pty";
 import { BrowserWindow } from "electron";
+import { existsSync } from "fs";
+import { getActiveWorkspaceFolder } from "../workspaces";
 import { loadTerminalCwds, saveTerminalCwds } from "./state";
 import type { TerminalOutput } from "../../shared/types";
 
@@ -8,6 +10,10 @@ const DEFAULT_COLS = 80;
 const DEFAULT_ROWS = 24;
 const CWD_SAVE_DEBOUNCE_MS = 1000;
 const HISTORY_MAX_CHARS = 200_000;
+
+const TEXT = {
+  folderNotFound: (folder: string) => `Workspace folder not found: ${folder}`
+} as const;
 
 // OSC 7 sequences emitted by zsh and fish on every directory change:
 // ESC ] 7 ; file://hostname/path BEL   or   ESC ] 7 ; file://hostname/path ESC \
@@ -74,21 +80,39 @@ function appendToHistory(history: TerminalOutput, data: string): void {
   }
 }
 
+function getStartFolder(id: string): string {
+  const lastFolder = getCwds()[id];
+  if (lastFolder) return lastFolder;
+  const workspaceFolder = getActiveWorkspaceFolder();
+  if (workspaceFolder) {
+    if (!existsSync(workspaceFolder)) throw new Error(TEXT.folderNotFound(workspaceFolder));
+    return workspaceFolder;
+  }
+  return process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
+}
+
+interface TerminalOptions {
+  shell: string;
+  shellArgs?: string[];
+  // Typed into the shell once it starts, so that the shell remains when the command ends.
+  command?: string;
+  cols: number;
+  rows: number;
+}
+
 // Returns what the terminal already printed if it is running.
 export function spawnTerminal(
   id: string,
-  shell: string,
-  cols: number,
-  rows: number
+  { shell, shellArgs = [], command, cols, rows }: TerminalOptions
 ): TerminalOutput {
   const runningSession = sessions.get(id);
   if (runningSession) return runningSession.history;
 
-  const cwd = getCwds()[id] ?? process.env.HOME ?? process.env.USERPROFILE ?? process.cwd();
+  const cwd = getStartFolder(id);
 
   let pty: IPty;
   try {
-    pty = spawn(shell, [], {
+    pty = spawn(shell, shellArgs, {
       name: "xterm-color",
       cols: cols || DEFAULT_COLS,
       rows: rows || DEFAULT_ROWS,
@@ -118,6 +142,7 @@ export function spawnTerminal(
   });
 
   sessions.set(id, { pty, history });
+  if (command) pty.write(`${command}\r`);
   return history;
 }
 

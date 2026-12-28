@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import type { TerminalOutput } from "../../../../shared/types";
+import type { AgentType, TerminalOutput } from "../../../../shared/types";
 
 declare global {
   interface Window {
@@ -10,6 +10,12 @@ declare global {
       terminalSpawn: (
         id: string,
         shell: string,
+        cols: number,
+        rows: number
+      ) => Promise<TerminalOutput>;
+      agentSpawn: (
+        id: string,
+        agentType: AgentType,
         cols: number,
         rows: number
       ) => Promise<TerminalOutput>;
@@ -41,6 +47,7 @@ export default function TerminalPage(): React.JSX.Element {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("id") ?? "";
     const shell = params.get("shell") ?? "";
+    const agentType = params.get("agent") as AgentType | null;
 
     const xterm = new XTerm({
       fontFamily: TERMINAL_FONT_FAMILY,
@@ -69,8 +76,11 @@ export default function TerminalPage(): React.JSX.Element {
       else writeOutput(output);
     });
 
-    window.terminalApi
-      .terminalSpawn(id, shell, xterm.cols, xterm.rows)
+    const spawned = agentType
+      ? window.terminalApi.agentSpawn(id, agentType, xterm.cols, xterm.rows)
+      : window.terminalApi.terminalSpawn(id, shell, xterm.cols, xterm.rows);
+
+    spawned
       .then((history) => {
         writtenEnd = history.end;
         xterm.write(history.data, () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IconPencil, IconTrash, IconPlus, IconCheck } from "@tabler/icons-react";
+import { IconFolder, IconPencil, IconTrash, IconPlus, IconCheck } from "@tabler/icons-react";
 import type { Workspace } from "../../../../shared/types";
 
 const MENU_GAP = 8;
@@ -9,6 +9,8 @@ const BORDER_RADIUS_ROW = 6;
 const PADDING = 6;
 const ROW_HEIGHT = "2.25rem";
 const FONT_SIZE = "0.9375rem";
+const FOLDER_FONT_SIZE = "0.75rem";
+const FOLDER_OPACITY = 0.6;
 const CONFIRMATION_FONT_SIZE = "0.75rem";
 const ICON_SIZE = 14;
 const ACTION_ICON_SIZE = 13;
@@ -18,10 +20,15 @@ const TABLER_STROKE = 1.5;
 
 const TEXT = {
   newWorkspace: "New workspace",
+  chooseFolder: "Choose folder",
   rename: "Rename",
   delete: "Delete",
   cancelDelete: "Cancel"
 } as const;
+
+function getFolderName(folder: string): string {
+  return folder.split(/[\\/]/).findLast((part) => part !== "") ?? folder;
+}
 
 export default function WorkspacePanel({
   anchorRef,
@@ -33,7 +40,8 @@ export default function WorkspacePanel({
   onSwitch,
   onRename,
   onCreate,
-  onDelete
+  onDelete,
+  onChooseFolder
 }: {
   anchorRef: React.RefObject<HTMLButtonElement | null>;
   positionRef?: React.RefObject<HTMLElement | null>;
@@ -45,6 +53,7 @@ export default function WorkspacePanel({
   onRename: (id: string, name: string) => void;
   onCreate: () => void;
   onDelete: (id: string) => void;
+  onChooseFolder: (id: string) => void;
 }): React.JSX.Element | null {
   const panelRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ bottom: number; left: number; width: number } | null>(
@@ -143,6 +152,7 @@ export default function WorkspacePanel({
           onRenameCommit={commitRename}
           onRenameCancel={() => setEditingId(null)}
           isConfirmingDelete={confirmingDeleteId === workspace.id}
+          onChooseFolder={onChooseFolder}
           onDeleteRequest={setConfirmingDeleteId}
           onDeleteCancel={() => setConfirmingDeleteId(null)}
           onDeleteConfirm={(id) => {
@@ -201,6 +211,7 @@ function WorkspaceRow({
   onRenameCommit,
   onRenameCancel,
   isConfirmingDelete,
+  onChooseFolder,
   onDeleteRequest,
   onDeleteCancel,
   onDeleteConfirm
@@ -217,6 +228,7 @@ function WorkspaceRow({
   onRenameCommit: () => void;
   onRenameCancel: () => void;
   isConfirmingDelete: boolean;
+  onChooseFolder: (id: string) => void;
   onDeleteRequest: (id: string) => void;
   onDeleteCancel: () => void;
   onDeleteConfirm: (id: string) => void;
@@ -225,6 +237,7 @@ function WorkspaceRow({
 
   return (
     <div
+      title={workspace.folder}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
@@ -297,6 +310,24 @@ function WorkspaceRow({
         </button>
       )}
 
+      {workspace.folder && !hovered && !isEditing && !isConfirmingDelete && (
+        <span
+          style={{
+            maxWidth: "50%",
+            padding: "0 0.25rem",
+            color: "var(--text-primary-color)",
+            opacity: FOLDER_OPACITY,
+            fontSize: FOLDER_FONT_SIZE,
+            fontFamily: "var(--ui-font)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap"
+          }}
+        >
+          {getFolderName(workspace.folder)}
+        </span>
+      )}
+
       {isConfirmingDelete && (
         <>
           <ConfirmationButton
@@ -314,6 +345,11 @@ function WorkspaceRow({
 
       {hovered && !isEditing && !isConfirmingDelete && (
         <>
+          <ActionButton
+            title={TEXT.chooseFolder}
+            onClick={() => onChooseFolder(workspace.id)}
+            icon={<IconFolder size={ACTION_ICON_SIZE} stroke={TABLER_STROKE} />}
+          />
           <ActionButton
             title={TEXT.rename}
             onClick={() => onStartRename(workspace)}

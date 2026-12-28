@@ -41,7 +41,8 @@ function isValidWorkspace(value: unknown): value is Workspace {
   return (
     typeof workspace?.id === "string" &&
     WORKSPACE_ID_PATTERN.test(workspace.id) &&
-    typeof workspace.name === "string"
+    typeof workspace.name === "string" &&
+    (workspace.folder === undefined || typeof workspace.folder === "string")
   );
 }
 
@@ -98,6 +99,21 @@ export function isKnownWorkspace(id: string): boolean {
 
 export function getActiveWorkspaceId(): string {
   return state.activeId;
+}
+
+export function getActiveWorkspaceFolder(): string | undefined {
+  return getWorkspaceFolder(state.activeId);
+}
+
+export function getWorkspaceFolder(id: string): string | undefined {
+  return state.workspaces.find((workspace) => workspace.id === id)?.folder;
+}
+
+export function setWorkspaceFolder(id: string, folder: string): void {
+  const workspace = state.workspaces.find((workspace) => workspace.id === id);
+  if (!workspace) return;
+  workspace.folder = folder;
+  persistWorkspaces();
 }
 
 export function getWorkspacesState(): WorkspacesState {

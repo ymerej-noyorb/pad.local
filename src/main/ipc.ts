@@ -1,17 +1,21 @@
 import { ipcMain, webContents, screen, BrowserWindow, dialog } from "electron";
 import { loadScene, saveScene, saveSceneSync, suspendSceneSaving } from "./scene";
 import { findNewerVersion } from "./updates";
+import { detectAgents, getAgentLaunch } from "./agents";
 import { startEditor, getEditorReady, getEditorError, getEditorPort } from "./editor";
-import { loadEditorUrl, resetEditorUrls, saveEditorUrl } from "./editor/state";
+import { forgetEditorUrls, loadEditorUrl, resetEditorUrls, saveEditorUrl } from "./editor/state";
 import { detectEditors } from "./editor/detect";
 import { detectShells, findDetectedShell } from "./terminal/detect";
 import { spawnTerminal, writeTerminal, resizeTerminal, resetTerminalCwds } from "./terminal";
 import {
+  getWorkspaceFolder,
   getWorkspacesState,
+  isKnownWorkspace,
   loadWorkspaces,
   createWorkspace,
   renameWorkspace,
   deleteWorkspace,
+  setWorkspaceFolder,
   switchWorkspace
 } from "./workspaces";
 import {
@@ -23,7 +27,7 @@ import {
   exportData,
   importData
 } from "./storage";
-import type { EditorType } from "../shared/types";
+import type { AgentType, EditorType } from "../shared/types";
 
 export function registerIpcHandlers(): void {
   ipcMain.handle("workspace:list", () => getWorkspacesState());
@@ -33,6 +37,23 @@ export function registerIpcHandlers(): void {
   );
   ipcMain.handle("workspace:delete", (_event, id: string) => deleteWorkspace(id));
   ipcMain.handle("workspace:switch", (_event, id: string) => switchWorkspace(id));
+
+  // The folder comes from the dialog, never from the renderer.
+  ipcMain.handle("workspace:chooseFolder", async (event, id: string) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || !isKnownWorkspace(id)) return getWorkspacesState();
+    const result = await dialog.showOpenDialog(window, {
+      title: "Choose the workspace folder",
+      defaultPath: getWorkspaceFolder(id),
+      properties: ["openDirectory", "createDirectory"]
+    });
+    const folder = result.filePaths[0];
+    if (!result.canceled && folder && folder !== getWorkspaceFolder(id)) {
+      setWorkspaceFolder(id, folder);
+      await forgetEditorUrls(id);
+    }
+    return getWorkspacesState();
+  });
 
   ipcMain.handle("scene:load", (_event, workspaceId: string) => loadScene(workspaceId));
   ipcMain.handle("scene:save", (_event, workspaceId: string, json: string) =>
@@ -62,12 +83,22 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle("shell:detect", () => detectShells());
 
+  ipcMain.handle("agent:detect", () => detectAgents());
+
+  ipcMain.handle(
+    "agent:spawn",
+    async (_event, id: string, agentType: AgentType, cols: number, rows: number) => {
+      const launch = await getAgentLaunch(agentType);
+      return spawnTerminal(id, { ...launch, cols, rows });
+    }
+  );
+
   ipcMain.handle(
     "terminal:spawn",
     (_event, id: string, shell: string, cols: number, rows: number) => {
       const detectedShell = findDetectedShell(shell);
       if (!detectedShell) throw new Error(`Shell not detected on this machine: ${shell}`);
-      return spawnTerminal(id, detectedShell.path, cols, rows);
+      return spawnTerminal(id, { shell: detectedShell.path, cols, rows });
     }
   );
   ipcMain.handle("terminal:write", (_event, id: string, data: string) => writeTerminal(id, data));

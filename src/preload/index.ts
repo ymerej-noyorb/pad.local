@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, shell } from "electron";
 import { electronAPI } from "@electron-toolkit/preload";
 import { join } from "path";
 import type {
+  AgentInfo,
   EditorType,
   EditorError,
   EditorInfo,
@@ -21,6 +22,8 @@ const api = {
     ipcRenderer.invoke("workspace:delete", id),
   switchWorkspace: (id: string): Promise<WorkspacesState> =>
     ipcRenderer.invoke("workspace:switch", id),
+  chooseWorkspaceFolder: (id: string): Promise<WorkspacesState> =>
+    ipcRenderer.invoke("workspace:chooseFolder", id),
 
   saveScene: (workspaceId: string, json: string): Promise<void> =>
     ipcRenderer.invoke("scene:save", workspaceId, json),
@@ -60,6 +63,7 @@ const api = {
   saveEditorUrl: (type: EditorType, url: string): Promise<void> =>
     ipcRenderer.invoke("editor:url:save", type, url),
 
+  detectAgents: (): Promise<AgentInfo[]> => ipcRenderer.invoke("agent:detect"),
   detectShells: (): Promise<ShellInfo[]> => ipcRenderer.invoke("shell:detect"),
 
   terminalSpawn: (id: string, shell: string, cols: number, rows: number): Promise<TerminalOutput> =>

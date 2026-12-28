@@ -26,6 +26,8 @@ function getProviderIcon(providerId: AiProvider): React.JSX.Element {
       return <Icon name="gemini" size={LOADING_ICON_SIZE} />;
     case "copilot":
       return <IconBrandGithubCopilot size={LOADING_ICON_SIZE} stroke={TABLER_STROKE} />;
+    case "deepseek":
+      return <Icon name="deepseek" size={LOADING_ICON_SIZE} />;
     case "perplexity":
       return <Icon name="perplexity" size={LOADING_ICON_SIZE} />;
     case "mistral":

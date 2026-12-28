@@ -3,7 +3,8 @@ import { join } from "path";
 import { existsSync, readFileSync } from "fs";
 import type { EditorType } from "../../shared/types";
 import { writeFileAtomic } from "../atomicWrite";
-import { getActiveWorkspaceId } from "../workspaces";
+import { EDITOR_PORTS } from "../constants";
+import { getActiveWorkspaceFolder, getActiveWorkspaceId } from "../workspaces";
 
 function editorUrlFilePath(): string {
   return join(app.getPath("userData"), "editor-urls.json");
@@ -50,8 +51,27 @@ function urlKey(type: EditorType): string {
   return `${getActiveWorkspaceId()}:${type}`;
 }
 
+// The panel replaces the port with the one the editor really uses.
+function folderUrl(type: EditorType, folder: string): string {
+  const path = process.platform === "win32" ? folder.replaceAll("\\", "/") : folder;
+  const absolutePath = path.startsWith("/") ? path : `/${path}`; // C:/project → /C:/project
+  return `http://localhost:${EDITOR_PORTS[type]}/?folder=${encodeURIComponent(absolutePath)}`;
+}
+
 export function loadEditorUrl(type: EditorType): string | null {
-  return getUrls()[urlKey(type)] ?? null;
+  const savedUrl = getUrls()[urlKey(type)];
+  if (savedUrl) return savedUrl;
+  const folder = getActiveWorkspaceFolder();
+  return folder ? folderUrl(type, folder) : null;
+}
+
+// New editor panels then open the workspace folder instead of the last one used.
+export async function forgetEditorUrls(workspaceId: string): Promise<void> {
+  const urls = getUrls();
+  for (const key of Object.keys(urls)) {
+    if (key.startsWith(`${workspaceId}:`)) delete urls[key];
+  }
+  await writeFileAtomic(editorUrlFilePath(), JSON.stringify(urls));
 }
 
 export async function saveEditorUrl(type: EditorType, url: string): Promise<void> {

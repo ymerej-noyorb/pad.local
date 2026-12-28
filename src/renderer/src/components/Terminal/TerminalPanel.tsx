@@ -5,21 +5,31 @@ import {
   FULLSCREEN_Z_INDEX,
   registerFullscreenListeners
 } from "../../lib/webviewFullscreen";
+import type { AgentType } from "../../../../shared/types";
 
 const TERMINAL_BORDER_RADIUS = 4;
 
 interface TerminalProps {
   id: string;
   shell: string;
+  agentType?: AgentType;
   scrollLocked: boolean;
 }
 
-export default function Terminal({ id, shell, scrollLocked }: TerminalProps): React.JSX.Element {
+export default function Terminal({
+  id,
+  shell,
+  agentType,
+  scrollLocked
+}: TerminalProps): React.JSX.Element {
   const webviewRef = useRef<Electron.WebviewTag>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const terminalPageUrl = new URL("terminal.html", window.location.href).href;
-  const src = `${terminalPageUrl}?id=${encodeURIComponent(id)}&shell=${encodeURIComponent(shell)}`;
+  const startParameter = agentType
+    ? `agent=${encodeURIComponent(agentType)}`
+    : `shell=${encodeURIComponent(shell)}`;
+  const src = `${terminalPageUrl}?id=${encodeURIComponent(id)}&${startParameter}`;
 
   useEffect(() => {
     const webview = webviewRef.current;

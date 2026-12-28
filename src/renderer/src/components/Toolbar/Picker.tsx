@@ -5,6 +5,7 @@ const PICKER_BORDER_RADIUS = 8;
 const PICKER_PADDING = 6;
 const OPTION_HEIGHT = "2.25rem";
 const OPTION_PADDING = "0 0.625rem";
+const MESSAGE_PADDING = "0.5rem 0.625rem";
 const OPTION_BORDER_RADIUS = 6;
 const OPTION_FONT_SIZE = "0.9375rem";
 const OPTION_FONT_WEIGHT = 400;
@@ -19,6 +20,7 @@ export interface PickerOption {
 
 interface PickerProps {
   options: PickerOption[];
+  emptyMessage?: string;
   onSelect: (value: string) => void;
   onClose: () => void;
   anchorRef: React.RefObject<HTMLElement | null>;
@@ -29,6 +31,7 @@ const MENU_GAP = 8;
 
 export default function Picker({
   options,
+  emptyMessage,
   onSelect,
   onClose,
   anchorRef,
@@ -83,6 +86,18 @@ export default function Picker({
         zIndex: PICKER_Z_INDEX
       }}
     >
+      {options.length === 0 && emptyMessage && (
+        <div
+          style={{
+            padding: MESSAGE_PADDING,
+            color: "var(--text-primary-color)",
+            fontSize: OPTION_FONT_SIZE,
+            fontFamily: "var(--ui-font)"
+          }}
+        >
+          {emptyMessage}
+        </div>
+      )}
       {options.map((option) => (
         <PickerRow key={option.value} option={option} onSelect={onSelect} />
       ))}
