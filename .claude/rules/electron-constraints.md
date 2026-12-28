@@ -37,6 +37,16 @@ Panels use Electron's `<webview>` tag, not standard `<iframe>`. Key differences:
 - Methods are Electron-specific: `executeJavaScript()`, `send()`, `.shadowRoot.querySelector("iframe")` for height patching
 - Standard `<iframe>` sandbox attributes and `postMessage` patterns do not apply
 
+### Future of `<webview>` (checked in December 2026)
+
+Electron [recommends not using `<webview>`](https://www.electronjs.org/docs/latest/api/webview-tag) and [does not guarantee that it will remain available](https://www.electronjs.org/docs/latest/tutorial/web-embeds). No removal is listed in its [breaking changes](https://www.electronjs.org/docs/latest/breaking-changes): read that page before each major Electron upgrade.
+
+**Decision: keep `<webview>` for now.** If it is removed:
+
+- **Terminal:** an `<iframe>` works (tried on Windows), but `file://` scripts do not load in a fully sandboxed one. Adding `allow-same-origin` fixes that and lets the page reach `window.api` through its parent, so do not ship it. Serving the page from a custom protocol should keep the sandbox (not tried, needs a CSP change).
+- **Editor:** an `<iframe>` should work, since the server is local and its embedding headers are already removed (not tried).
+- **Browser and AI sites:** many sites refuse to load in an `<iframe>`; do not remove their protections. `WebContentsView` is the alternative, but it is drawn above the canvas and does not follow its zoom.
+
 ## Security invariants
 
 These settings are fixed. Never suggest changing them, even as a "quick fix" for a dev issue.
