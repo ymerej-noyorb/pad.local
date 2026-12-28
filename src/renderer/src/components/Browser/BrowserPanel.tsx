@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { IconWorld, IconBug, IconRefresh, IconDevices, IconHandFinger } from "@tabler/icons-react";
 import DeviceDropdown from "./DeviceDropdown";
 import { colorsByTheme } from "../../theme";
+import { normalizeUrl } from "../../lib/normalizeUrl";
+import { ALLOW_POPUPS } from "../../lib/webviewPopups";
 import { patchWebviewIframeHeight } from "../../lib/patchWebview";
 import {
   FULLSCREEN_INJECT_SCRIPT,
@@ -41,13 +43,6 @@ interface BrowserPanelProps {
   onTouchStateChange: (touchCapable: boolean, touchEnabled: boolean) => void;
 }
 
-function normalizeUrl(input: string): string {
-  const trimmed = input.trim();
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `http://${trimmed}`;
-}
-
 export default function BrowserPanel({
   url: initialUrl,
   touchCapable: initialTouchCapable,
@@ -60,8 +55,8 @@ export default function BrowserPanel({
   onUrlChange,
   onTouchStateChange
 }: BrowserPanelProps): React.JSX.Element {
-  const [src, setSrc] = useState(initialUrl);
-  const [addressInput, setAddressInput] = useState(initialUrl);
+  const [src, setSrc] = useState(() => normalizeUrl(initialUrl));
+  const [addressInput, setAddressInput] = useState(src);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [devtoolsHovered, setDevtoolsHovered] = useState(false);
   const [refreshHovered, setRefreshHovered] = useState(false);
@@ -418,7 +413,13 @@ export default function BrowserPanel({
       </div>
       <div style={webviewContainerStyle}>
         {src && (
-          <webview ref={webviewRef} src={src} partition="persist:browser" style={webviewStyle} />
+          <webview
+            ref={webviewRef}
+            src={src}
+            partition="persist:browser"
+            allowpopups={ALLOW_POPUPS}
+            style={webviewStyle}
+          />
         )}
         {src && (
           <LoadingOverlay

@@ -15,6 +15,7 @@ import {
   IconFolders
 } from "@tabler/icons-react";
 import { createEmbeddableElement } from "../../lib/createEmbeddable";
+import { normalizeUrl } from "../../lib/normalizeUrl";
 import type {
   AiProvider,
   EditorType,
@@ -132,6 +133,20 @@ function ToolButton({
   );
 }
 
+function addBrowserPanel(excalidrawAPI: ExcalidrawImperativeAPI, url: string): void {
+  const { scrollX, scrollY, zoom } = excalidrawAPI.getAppState();
+  const existingElements = excalidrawAPI.getSceneElements();
+  const newElement = createEmbeddableElement(
+    "browser",
+    { url: normalizeUrl(url) },
+    scrollX,
+    scrollY,
+    zoom.value,
+    existingElements
+  );
+  excalidrawAPI.updateScene({ elements: [...existingElements, newElement] });
+}
+
 export default function Toolbar({
   excalidrawAPI,
   workspaces,
@@ -179,6 +194,12 @@ export default function Toolbar({
     });
   }, []);
 
+  // Links that open a new window, clicked in a Browser or AI panel.
+  useEffect(
+    () => window.api.onOpenBrowserPanel((url) => addBrowserPanel(excalidrawAPI, url)),
+    [excalidrawAPI]
+  );
+
   function handleEditorSelect(editorType: string): void {
     setActivePicker(null);
     const { scrollX, scrollY, zoom } = excalidrawAPI.getAppState();
@@ -211,17 +232,7 @@ export default function Toolbar({
 
   function handleBrowserAdd(url: string): void {
     setActivePicker(null);
-    const { scrollX, scrollY, zoom } = excalidrawAPI.getAppState();
-    const existingElements = excalidrawAPI.getSceneElements();
-    const newElement = createEmbeddableElement(
-      "browser",
-      { url },
-      scrollX,
-      scrollY,
-      zoom.value,
-      existingElements
-    );
-    excalidrawAPI.updateScene({ elements: [...existingElements, newElement] });
+    addBrowserPanel(excalidrawAPI, url);
   }
 
   function handleAiSelect(providerId: string): void {

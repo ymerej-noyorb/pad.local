@@ -3,7 +3,8 @@ import { join } from "path";
 import { is } from "@electron-toolkit/utils";
 import icon from "../../build/icon.png?asset";
 import { EDITOR_FALLBACK_PORTS, EDITOR_PORTS } from "./constants";
-import { AI_PROVIDERS } from "../shared/aiProviders";
+import { protectPanelPermissions } from "./permissions";
+import { handlePanelPopups } from "./popups";
 
 const WINDOW_WIDTH = 900;
 const WINDOW_HEIGHT = 670;
@@ -47,41 +48,9 @@ function allowVSCodeEmbedding(): void {
   );
 }
 
-// Browser nodes all use partition="persist:browser". We strip framing headers so arbitrary
-// URLs (including those that set X-Frame-Options) can be embedded in the webview.
-function allowBrowserEmbedding(): void {
-  const browserSession = session.fromPartition("persist:browser");
-  browserSession.webRequest.onHeadersReceived((details, callback) => {
-    const responseHeaders = { ...details.responseHeaders };
-    delete responseHeaders["x-frame-options"];
-    delete responseHeaders["X-Frame-Options"];
-    delete responseHeaders["content-security-policy"];
-    delete responseHeaders["Content-Security-Policy"];
-    callback({ responseHeaders });
-  });
-}
-
-// Each AI provider webview uses partition="persist:ai-<id>", so requests go through
-// that partition's session — not defaultSession. We strip framing headers on each one.
-function allowAiEmbedding(): void {
-  for (const provider of AI_PROVIDERS) {
-    const providerSession = session.fromPartition(`persist:ai-${provider.id}`);
-    providerSession.webRequest.onHeadersReceived((details, callback) => {
-      const responseHeaders = { ...details.responseHeaders };
-      delete responseHeaders["x-frame-options"];
-      delete responseHeaders["X-Frame-Options"];
-      delete responseHeaders["content-security-policy"];
-      delete responseHeaders["Content-Security-Policy"];
-      callback({ responseHeaders });
-    });
-  }
-}
-
 export function createWindow(): void {
   forceEnglishLocale();
   allowVSCodeEmbedding();
-  allowAiEmbedding();
-  allowBrowserEmbedding();
 
   const mainWindow = new BrowserWindow({
     width: WINDOW_WIDTH,
@@ -97,6 +66,9 @@ export function createWindow(): void {
       webviewTag: true
     }
   });
+
+  protectPanelPermissions(mainWindow);
+  handlePanelPopups(mainWindow);
 
   mainWindow.on("ready-to-show", () => {
     mainWindow.maximize();

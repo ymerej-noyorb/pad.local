@@ -58,6 +58,13 @@ const api = {
     ipcRenderer.invoke("terminal:resize", id, cols, rows),
   browserSetTouchEmulation: (webContentsId: number, enabled: boolean): Promise<void> =>
     ipcRenderer.invoke("browser:setTouchEmulation", webContentsId, enabled),
+  onOpenBrowserPanel: (callback: (url: string) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, url: string): void => callback(url);
+    ipcRenderer.on("browser:openPanel", handler);
+    return () => {
+      ipcRenderer.removeListener("browser:openPanel", handler);
+    };
+  },
   getCursorPosition: (): Promise<{ x: number; y: number }> =>
     ipcRenderer.invoke("cursor:getPosition"),
 

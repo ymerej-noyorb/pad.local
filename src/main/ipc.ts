@@ -72,9 +72,9 @@ export function registerIpcHandlers(): void {
     resizeTerminal(id, cols, rows)
   );
 
-  ipcMain.handle("cursor:getPosition", () => {
+  ipcMain.handle("cursor:getPosition", (event) => {
     const cursorPos = screen.getCursorScreenPoint();
-    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const win = BrowserWindow.fromWebContents(event.sender);
     const contentBounds = win?.getContentBounds() ?? { x: 0, y: 0 };
     return { x: cursorPos.x - contentBounds.x, y: cursorPos.y - contentBounds.y };
   });

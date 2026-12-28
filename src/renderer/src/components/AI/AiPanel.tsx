@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IconBrandOpenai, IconBrandGithubCopilot } from "@tabler/icons-react";
 import { colorsByTheme } from "../../theme";
+import { ALLOW_POPUPS } from "../../lib/webviewPopups";
 import { patchWebviewIframeHeight } from "../../lib/patchWebview";
 import {
   FULLSCREEN_INJECT_SCRIPT,
@@ -103,6 +104,7 @@ export default function AiPanel({
         ref={webviewRef}
         src={url}
         partition={`persist:ai-${providerId}`}
+        allowpopups={ALLOW_POPUPS}
         style={webviewStyle}
       />
       <LoadingOverlay
